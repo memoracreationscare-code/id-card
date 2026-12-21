@@ -42,12 +42,15 @@ async function saveCards(list, progress) {
   for (let i = 0; i < list.length; i++) {
     let saved; try { saved = await cloudSave(list[i]); } catch (e) { throw new Error((list.length > 1 ? `${i} card save hue, baaki nahi: ` : "") + Cloud.message(e)); }
     cards = [saved, ...cards.filter(c => c.id !== saved.id)]; progress?.(i + 1);
+    if (saved.vid) await Cloud.putRecord(saved.vid, recordFor(saved, saved.verifyStatus)).catch(e => toast('Verification record update nahi hua: ' + Cloud.message(e), true));
   }
+  Cloud.profile({ cards: cards.length }).catch(e => console.warn(e));
 }
 async function removeCard(id) {
   if (auto && auto.card.id === id) { clearTimeout(auto.timer); auto = null; }
   await saving;
-  if (user) await Cloud.removeCard(id).catch(e => { throw fail(e); });
+  const gone = cards.find(c => c.id === id);
+  if (user) { if (gone?.vid) await Cloud.dropRecord(gone.vid).catch(e => { throw fail(e); }); await Cloud.removeCard(id).catch(e => { throw fail(e); }); }
   const next = cards.filter(c => c.id !== id); if (!user) await put('cards', next); cards = next;
 }
 async function saveSettings() {
@@ -71,7 +74,12 @@ async function loadData() {
 async function onUser(u) {
   const changed = (u?.uid || null) !== (user?.uid || null);
   user = u; cloudState = 'ready';
-  if (changed) { cur = null; bulk = null; selected = null; cards = []; history_ = []; $('main').innerHTML = '<p class="sub">Data load ho raha hai…</p>'; await loadData(); go(view === 'edit' ? 'home' : view); }
+  if (changed) { cur = null; bulk = null; selected = null; cards = []; history_ = []; $('main').innerHTML = '<p class="sub">Data load ho raha hai…</p>'; await loadData(); isAdmin = false; go(view === 'edit' ? 'home' : view);
+    if (user) {
+      Cloud.profile({ email: user.email || '', lastSeen: Date.now(), cards: cards.length }).catch(e => console.warn(e));
+      Cloud.isAdmin().then(a => { isAdmin = a; if (a && view !== 'edit') go(view); }).catch(e => console.warn(e));
+    }
+  }
   else if (view === 'account') go('account');
 }
 
@@ -80,7 +88,8 @@ function accountView(m) {
   if (!user) {
     m.innerHTML = `<form class="panel center" id="auth"><h1>Login / Signup</h1><p class="sub">Login karne par cards online save honge aur kisi bhi device par milenge.</p><div class="field"><label>Email</label><input type="email" id="em" required autocomplete="email"></div>
     <div class="field"><label>Password</label><input type="password" id="pw" minlength="6" autocomplete="current-password"></div>
-    <div class="row"><button class="btn p" value="in">Login</button><button class="btn" value="up">Naya account</button><button class="btn" value="reset">Password bhool gaye?</button></div></form>`;
+    <div class="row"><button class="btn p" value="in">Login</button><button class="btn" value="up">Naya account</button><button class="btn" value="reset">Password bhool gaye?</button></div><div class="row" style="margin-top:10px"><button type="button" class="btn" id="google">Google se login</button></div><p class="hint">Account banane ka matlab hai aap Terms aur Privacy Policy se sehmat hain.</p></form>`;
+    $('#google').onclick = e => busy(e.target, () => Cloud.google().catch(x => { throw fail(x); }));
     $('#auth').onsubmit = e => {
       e.preventDefault(); const kind = e.submitter?.value || 'in', email = $('#em').value.trim(), pass = $('#pw').value;
       if (!email) return toast('Email likhein', true);
@@ -88,7 +97,7 @@ function accountView(m) {
       busy(e.submitter || $('#auth button'), async () => {
         try {
           if (kind === 'reset') { await Cloud.reset(email); toast('Agar account hai to reset link email par aa jayega (spam bhi dekhein)'); }
-          else { await (kind === 'up' ? Cloud.signUp : Cloud.logIn)(email, pass); toast(kind === 'up' ? 'Account ban gaya' : 'Login ho gaya'); }
+          else { await (kind === 'up' ? Cloud.signUp : Cloud.logIn)(email, pass); if (kind === 'up') await Cloud.sendVerification().catch(() => {}); toast(kind === 'up' ? 'Account ban gaya' : 'Login ho gaya'); }
         } catch (x) { throw fail(x); }
       });
     };
@@ -106,6 +115,7 @@ function accountView(m) {
   });
   $('#reload').onclick = e => busy(e.target, async () => { await loadData(); go('account'); });
   $('#out').onclick = e => busy(e.target, () => Cloud.logOut());
+  accountExtras(m);
 }
 
 let cur, side = 'front', selected = null, view = 'home', bulk = null;
@@ -150,7 +160,7 @@ async function makePdf(list, sheet, progress) {
   const add = async (c, s) => pdf.embedPng(await (await blobOf(await sideImg(c, s), 'image/png')).arrayBuffer());
   const mm = c => c.style.orientation === 'portrait' ? [53.98 * PT, 85.6 * PT] : [85.6 * PT, 53.98 * PT];
   if (!sheet) {
-    for (let i = 0; i < list.length; i++) { for (const s of ['front', 'back']) { const [w, h] = mm(list[i]); pdf.addPage([w, h]).drawImage(await add(list[i], s), { x: 0, y: 0, width: w, height: h }); } progress?.(i + 1); }
+    for (let i = 0; i < list.length; i++) { for (const s of ['front', 'back']) { const [w, h] = mm(list[i]); pdf.addPage([w, h]).drawImage(await add(list[i], s), { x: 0, y: 0, width: w, height: h }); } progress?.(i + 1); await new Promise(r => setTimeout(r)); }
   } else { // A4: fronts page then mirrored backs page, for duplex printing
     const AW = 210 * PT, AH = 297 * PT, [w, h] = mm(list[0]), gap = 4 * PT;
     const cols = Math.floor((AW - 2 * gap) / (w + gap)), rows = Math.floor((AH - 2 * gap) / (h + gap)), per = cols * rows;
@@ -170,7 +180,8 @@ async function makePdf(list, sheet, progress) {
   }
   return new Blob([await pdf.save()], { type: 'application/pdf' });
 }
-async function log(what, count) { history_.unshift({ what, count, at: new Date().toLocaleString('en-IN') }); history_ = history_.slice(0, 100); await put(historyKey(), history_); }
+async function log(what, count) { history_.unshift({ what, count, at: new Date().toLocaleString('en-IN') }); history_ = history_.slice(0, 100); await put(historyKey(), history_);
+  if (user) Cloud.profile({ downloads: history_.reduce((a, h) => a + h.count, 0), lastSeen: Date.now() }).catch(e => console.warn(e)); }
 async function busy(btn, fn) { btn.disabled = true; try { await fn(); } catch (e) { console.error(e); toast(e.code === 'declined' ? 'Download cancel hua' : 'Error: ' + e.message, true); } finally { btn.disabled = false; } }
 
 async function exportCard(c, type) {
@@ -217,18 +228,23 @@ function go(v) {
   const btn = k => `<button data-go="${k}" class="${on(k)}">${icon(k)}<span>${NAV.find(n => n[0] === k)[1]}</span></button>`;
   $('nav').innerHTML = `<div class="brand"><span>${icon('mine')}</span>ID Card Studio</div>` + btn('home') + '<small>Banayein</small>' + ['new','templates','bulk'].map(btn).join('')
     + '<small>Mera data</small>' + ['mine','history'].map(btn).join('')
-    + `<div class="acct">${btn('settings')}<button data-go="account" class="${on('account')}" title="${esc(user?.email || '')}">${icon('account')}<span>${user ? esc(user.email) : 'Login / Signup'}</span></button></div>`;
-  $('main').innerHTML = ''; VIEWS[view]($('main')); window.scrollTo(0, 0);
+    + `<div class="acct">${isAdmin ? `<button data-go="admin" class="${on('admin')}">${icon('shield')}<span>Admin</span></button>` : ''}${btn('settings')}<button data-go="account" class="${on('account')}" title="${esc(user?.email || '')}">${icon('account')}<span>${user ? esc(user.email) : 'Login / Signup'}</span></button></div>`;
+  $('main').innerHTML = ''; VIEWS[view]($('main'));
+  const titles = { features:'Features', pricing:'Pricing', about:'About Us', contact:'Contact Us', help:'Help Center', faq:'FAQ', privacy:'Privacy Policy', terms:'Terms' };
+  if (site.announcement && view !== 'admin') $('main').insertAdjacentHTML('afterbegin', `<div class="panel announce">${esc(site.announcement)}</div>`);
+  $('main').insertAdjacentHTML('beforeend', `<footer class="links">${FOOTER.map(k => `<button data-go="${k}">${titles[k]}</button>`).join('')}</footer>`); window.scrollTo(0, 0);
 }
 function thumbs(el, list) { list.forEach(c => { const cv = el.querySelector(`canvas[data-t="${c.id}"]`); if (cv) render(cv, c, 'front', .5, settings); }); }
-function templateGrid(el) {
-  const list = TEMPLATES.map(t => sample(t.id));
-  el.insertAdjacentHTML('beforeend', `<div class="grid">${list.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${tpl(c.template).name}</b><div class="hint">${c.style.orientation}</div></button>`).join('')}</div>`);
+function templateGrid(el, only = TEMPLATES) {
+  const list = only.map(t => sample(t.id));
+  el.insertAdjacentHTML('beforeend', `<div class="grid">${list.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${esc(tpl(c.template).name)}</b><div class="hint">${tpl(c.template).category} · ${c.style.orientation}</div></button>`).join('')}</div>`);
   thumbs(el, list);
 }
-const head = (title, sub, extra = '') => `<div class="head"><div class="title"><span class="badge">${icon(view === 'edit' ? 'new' : view)}</span><div><h1>${title}</h1><p class="sub">${sub}</p></div></div>${extra}</div>`;
+const head = (title, sub, extra = '') => `<div class="head"><div class="title"><span class="badge">${icon(view === 'edit' ? 'new' : PATHS[view] ? view : 'shield')}</span><div><h1>${title}</h1><p class="sub">${sub}</p></div></div>${extra}</div>`;
 const cardTile = c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`;
 const VIEWS = {
+  ...INFO,
+  admin: adminView,
   home(m) {
     const recent = cards.slice(0, 4), shows = [sample('school'), sample('company')], picks = ['student','teacher','hospital','company'].map(sample);
     shows.forEach((c, i) => c.id = 'fan' + i);
@@ -241,10 +257,21 @@ const VIEWS = {
     <div class="section"><h2>Popular templates</h2><button class="btn" data-go="templates">Sabhi dekhein</button></div>
     <div class="grid">${picks.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${tpl(c.template).name}</b><div class="hint">Click karke shuru karein</div></button>`).join('')}</div>
     <h2>Sab kuch ek jagah</h2><div class="grid">${feature('bulk','g1','Bulk generator','Excel ya CSV se ek saath 500 cards','bulk')}${feature('qr','g2','QR aur barcode','Har card par ID ke saath apne aap','new')}${feature('down','g3','Print-ready export','PDF, A4 sheet, PNG aur JPG','new')}${feature('settings','g4','Apni branding','Logo, naam aur signature ek baar set karein','settings')}</div>
-    <footer>ID Card Studio · CR80 size 85.6 × 53.98 mm</footer>`;
+    `;
     thumbs(m, [...shows, ...recent, ...picks]);
   },
-  templates(m) { m.innerHTML = head('ID Card Templates', 'Kisi bhi design par click karke editor kholein.'); templateGrid(m); },
+  templates(m) {
+    const cats = ['All', ...new Set(TEMPLATES.map(t => t.category))];
+    m.innerHTML = head('ID Card Templates', `${TEMPLATES.length} designs. Kisi par click karke editor kholein.`) + `<div class="panel row"><input class="search" id="tq" placeholder="Template dhoondein" aria-label="Template dhoondein" style="width:240px"><select id="tc" style="width:170px">${cats.map(c => `<option>${c}</option>`).join('')}</select><select id="ts" style="width:170px"><option value="">Popular pehle</option><option value="az">Naam A-Z</option></select></div><div id="tg"></div>`;
+    const show = () => {
+      const q = $('#tq').value.trim().toLowerCase(), c = $('#tc').value;
+      const list = TEMPLATES.filter(t => (c === 'All' || t.category === c) && t.name.toLowerCase().includes(q));
+      if ($('#ts').value) list.sort((a, b) => a.name.localeCompare(b.name));
+      $('#tg').innerHTML = list.length ? '' : '<div class="panel">Koi template nahi mila.</div>';
+      if (list.length) templateGrid($('#tg'), list);
+    };
+    $('#tq').oninput = $('#tc').onchange = $('#ts').onchange = show; show();
+  },
   mine(m) {
     m.innerHTML = head('My ID Cards', user ? 'Aapke account mein online save cards.' : 'Ye cards sirf is browser mein hain. Online save ke liye login karein.', `<div class="row"><input class="search" id="q" placeholder="Naam ya ID number se dhoondein" aria-label="Cards dhoondein"><button class="btn p" data-go="new">+ Naya card</button></div>`) + '<div id="list"></div>';
     const show = () => {
@@ -305,7 +332,7 @@ window.addEventListener('beforeunload', e => { if (auto) { flushSave(); e.preven
 /* ---------- editor ---------- */
 const openGroups = new Set();
 let undoStack = [], redoStack = [], stackFor = null, keyHandler = null;
-const snapshot = c => ({ template: c.template, data: { ...c.data }, images: { ...c.images }, enabled: { ...c.enabled }, style: { ...c.style },
+const snapshot = c => ({ template: c.template, data: { ...c.data }, images: { ...c.images }, enabled: { ...c.enabled }, style: { ...c.style, labels: { ...c.style.labels } },
   layout: { front: { ...c.layout.front }, back: { ...c.layout.back } }, props: JSON.parse(JSON.stringify(c.props)), extras: c.extras.map(e => ({ ...e })) });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -335,13 +362,14 @@ function editor(m) {
   <div class="field"><label>Font</label><select data-s="font">${['Segoe UI','Arial','Verdana','Trebuchet MS','Georgia','Times New Roman','Courier New'].map(f => `<option ${f === s.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
   <div class="field"><label>Text size</label><input type="range" data-s="textScale" min="0.7" max="1.3" step="0.05" value="${s.textScale}"></div>
   <div class="field"><label>Layout</label><select data-s="orientation">${['portrait','landscape'].map(o => `<option ${o === s.orientation ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
-  </div><div class="field"><label>Card title</label><input data-s="title" maxlength="30" value="${esc(s.title)}"></div><div class="field"><label>Back side note</label><textarea data-s="terms" maxlength="220" rows="3">${esc(s.terms)}</textarea></div></div></details></div>
+  </div><details><summary>Field ke naam badlein</summary><div class="two">${Object.keys(SHORT).map(f => `<div class="field"><label>${LABEL[f]}</label><input data-label="${f}" maxlength="16" placeholder="${SHORT[f]}" value="${esc(s.labels?.[f])}"></div>`).join('')}</div></details>
+  <div class="field"><label>Card title</label><input data-s="title" maxlength="30" value="${esc(s.title)}"></div><div class="field"><label>Back side note</label><textarea data-s="terms" maxlength="220" rows="3">${esc(s.terms)}</textarea></div></div></details></div>
   <div class="preview panel">
   <div class="tools"><button class="btn" id="undo" title="Ctrl+Z">↶ Undo</button><button class="btn" id="redo" title="Ctrl+Y">↷ Redo</button><button class="btn" id="addText">+ Text</button><label class="btn">+ Photo / Image<input type="file" id="addImage" accept="image/*" hidden></label><button class="btn" id="addBox">+ Box</button></div>
-  <div class="tools"><button class="btn" data-side="front">Front</button><button class="btn" data-side="back">Back</button><button class="btn" id="unhide">Hataye items wapas</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div>
-  <div class="stage" tabindex="0"><canvas id="cv"></canvas><div class="guide v" hidden></div><div class="guide h" hidden></div><div class="sel" hidden><i></i></div></div>
+  <div class="tools"><label class="hint">Zoom <input type="range" id="zoom" min="50" max="200" step="10" value="100"></label></div><div class="tools"><button class="btn" data-side="front">Front</button><button class="btn" data-side="back">Back</button><button class="btn" id="unhide">Hataye items wapas</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div>
+  <div class="zoombox"><div class="stage" tabindex="0"><canvas id="cv"></canvas><div class="guide v" hidden></div><div class="guide h" hidden></div><div class="sel" hidden><i></i></div></div></div>
   <p class="hint">CR80 size 85.6 × 53.98 mm · export 600 DPI</p>
-  <div class="actions"><button class="btn p" id="saveC">Save card</button></div><div class="status" id="status" role="status">${saveState}</div>
+  <div class="actions"><button class="btn p" id="saveC">Save card</button><button class="btn" id="vbtn">${c.verifyStatus === 'active' ? 'QR verification revoke karein' : 'QR verification chalu karein'}</button></div><div class="status" id="status" role="status">${saveState}</div>
   <div class="actions"><button class="btn" data-x="pdf" title="2 pages: front aur back, exact card size">PDF</button><button class="btn" data-x="a4" title="A4 sheet par print karne ke liye">A4 PDF</button><button class="btn" data-x="png" title="Jo side khuli hai">PNG</button><button class="btn" data-x="jpg" title="Jo side khuli hai">JPG</button><button class="btn" id="print">Print</button></div>
   <div class="props" id="props"></div></div></div>`;
   const cv = $('#cv'), stage = $('.stage'), sel = $('.sel');
@@ -476,6 +504,9 @@ function editor(m) {
 
   m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => busy(b, () => exportCard(c, b.dataset.x)));
   $('#print').onclick = e => busy(e.target, () => printCard(c));
+  $('#vbtn').onclick = e => busy(e.target, () => verificationDialog(c, () => { queueSave(c); editor(m); }));
+  $('#zoom').oninput = e => { const z = +e.target.value / 100; if (!stage.dataset.base) stage.dataset.base = cv.getBoundingClientRect().width; cv.style.maxWidth = cv.style.maxHeight = z === 1 ? '' : 'none'; cv.style.width = z === 1 ? '' : stage.dataset.base * z + 'px'; stage.style.maxWidth = z === 1 ? '' : 'none'; mark(); };
+  m.querySelectorAll('[data-label]').forEach(el => el.oninput = () => { s.labels = { ...s.labels, [el.dataset.label]: el.value }; changed(true); });
   $('#saveC').onclick = e => busy(e.target, async () => {
     const d = c.data;
     if (!String(d.name || '').trim()) return toast('Full Name zaroori hai', true);
@@ -577,19 +608,29 @@ function bulkView(m) {
   function preview() {
     const box = $('#bv'); if (!box || !bulk.head) return;
     if (!(bulk.map.name >= 0)) { box.innerHTML = '<div class="panel">Full Name column map karein.</div>'; return; }
-    const list = bulkCards(), noPhoto = list.filter(c => !c.images.photo).length;
-    const dup = list.length - new Set(list.map(c => c.data.idno)).size;
-    box.innerHTML = `<div class="panel"><h3>5. ${list.length} cards taiyar</h3><p class="hint">${noPhoto} cards mein photo nahi.${dup ? ` <b>Dhyan dein: ${dup} ID number repeat ho rahe hain.</b>` : ''} Preview pehle 24 cards ka hai; download sabhi ka hoga.</p><div class="row"><button class="btn p" data-b="pdf">Sabhi cards PDF</button><button class="btn" data-b="a4">A4 sheet PDF</button><button class="btn" data-b="zip">ZIP (PNG)</button><button class="btn" data-b="save">My Cards mein save</button></div><progress id="pg" value="0" max="${list.length}" hidden></progress></div>
+    const all = bulkCards(), issues = [], seenIds = new Set();
+    all.forEach((c, i) => {
+      const d = c.data, bad = [];
+      if (!String(d.name || '').trim()) bad.push('naam khali');
+      if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) bad.push('email galat');
+      if (d.phone && !/^[+\d][\d\s()-]{5,19}$/.test(d.phone)) bad.push('phone galat');
+      for (const k of ['dob','doj','expiry']) if (d[k] && !/^\d{4}-\d\d-\d\d$/.test(d[k])) bad.push(LABEL[k] + ' DD-MM-YYYY mein likhein');
+      if (seenIds.has(d.idno)) bad.push('ID repeat'); seenIds.add(d.idno);
+      if (bad.length) issues.push({ i, text: `Row ${i + 2}: ${bad.join(', ')}` });
+    });
+    const skip = new Set(issues.map(x => x.i)), list = all.filter((c, i) => !skip.has(i)), noPhoto = list.filter(c => !c.images.photo).length;
+    box.innerHTML = `<div class="panel"><h3>5. ${list.length} cards taiyar</h3><p class="hint">${noPhoto} cards mein photo nahi.${issues.length ? ` <b>${issues.length} rows mein galti hai, wo chhodi jayengi:</b><br>${issues.slice(0, 10).map(x => esc(x.text)).join('<br>')}<br>` : ''} Preview pehle 24 cards ka hai; download sabhi ka hoga.</p><div class="row"><button class="btn p" data-b="pdf">Sabhi cards PDF</button><button class="btn" data-b="a4">A4 sheet PDF</button><button class="btn" data-b="zip">ZIP (PNG)</button><button class="btn" data-b="save">My Cards mein save</button></div><progress id="pg" value="0" max="${list.length}" hidden></progress></div>
     <div class="grid">${list.slice(0, 24).map((c, i) => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(c.data.idno)}</div><button class="btn" data-one="${i}">PDF download</button></div>`).join('')}</div>`;
     thumbs(box, list.slice(0, 24));
     box.querySelectorAll('[data-one]').forEach(b => b.onclick = () => busy(b, () => exportCard(list[+b.dataset.one], 'pdf')));
     box.querySelectorAll('[data-b]').forEach(b => b.onclick = () => busy(b, async () => {
-      const kind = b.dataset.b, pg = $('#pg'); pg.hidden = false; pg.value = 0; const step = n => pg.value = n;
+      const kind = b.dataset.b, pg = $('#pg'); pg.hidden = false; pg.value = 0; const step = n => pg.value = n, breathe = () => new Promise(r => setTimeout(r));
+      if (!list.length) return toast('Koi sahi row nahi hai', true);
       if (kind === 'save') { await saveCards(list, step); toast(list.length + ' cards save ho gaye'); }
       else {
         if (kind === 'zip') {
           const zip = new JSZip();
-          for (let i = 0; i < list.length; i++) { const nm = String(i + 1).padStart(3, '0') + '-' + fileName(list[i]); for (const s of ['front','back']) zip.file(`${nm}-${s}.png`, await blobOf(await sideImg(list[i], s), 'image/png')); step(i + 1); }
+          for (let i = 0; i < list.length; i++) { const nm = String(i + 1).padStart(3, '0') + '-' + fileName(list[i]); for (const s of ['front','back']) zip.file(`${nm}-${s}.png`, await blobOf(await sideImg(list[i], s), 'image/png')); step(i + 1); await breathe(); }
           await save(await zip.generateAsync({ type: 'blob' }), 'id-cards.zip');
         } else await save(await makePdf(list, kind === 'a4', step), 'id-cards.pdf');
         await log('Bulk ' + kind.toUpperCase(), list.length); toast('Download shuru ho gaya');
@@ -610,6 +651,9 @@ document.addEventListener('click', async e => {
   else if (d.del && await ask('Ye ID card hamesha ke liye delete karein?')) { try { await removeCard(d.del); go('mine'); toast('Card delete ho gaya'); } catch (x) { toast(x.message, true); } }
 });
 (async () => {
+  const vid = new URLSearchParams(location.search).get('v');
+  if (vid !== null) return verifyPage(vid);
   idb = await openDB(); await loadData(); go('home');
-  if (!await Cloud.init(onUser)) { cloudState = 'off'; if (view === 'account') go('account'); }
+  if (!await Cloud.init(onUser)) { cloudState = 'off'; if (view === 'account') go('account'); return; }
+  try { const data = await Cloud.getSite(); site = { ...site, ...data }; applyAdminTemplates(data.templates); if (view !== 'edit') go(view); } catch (e) { console.warn(e); }
 })();

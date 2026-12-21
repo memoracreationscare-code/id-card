@@ -114,6 +114,10 @@ footer{margin-top:28px;text-align:center;color:var(--muted);font-size:12px}
 .sel.locked{border-color:#94a3b8;cursor:default}.sel.locked i{display:none}
 .guide{position:absolute;background:#06b6d4;pointer-events:none}.guide.v{left:50%;top:0;bottom:0;width:1px}.guide.h{top:50%;left:0;right:0;height:1px}
 .preview{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}@media(max-width:900px){.preview{position:static;max-height:none;overflow:visible}}@media(max-width:700px){.props .four{grid-template-columns:1fr 1fr}}
+
+.prose{max-width:760px;line-height:1.7}.announce{border-left:4px solid var(--pri);font-weight:600}
+footer.links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px}footer.links button{border:0;background:none;color:var(--muted);font:inherit;cursor:pointer;padding:4px}
+.zoombox{overflow:auto;max-width:100%;text-align:center}
 </style></head><body><div class="app"><nav></nav><main></main></div><div id="toast" role="status"></div><div id="printArea"></div><dialog id="confirm"><form method="dialog"><p></p><div class="row"><button class="btn" value="">Cancel</button><button class="btn p" value="ok">Haan</button></div></form></dialog><script>!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
     Copyright (c) Microsoft Corporation. All rights reserved.
@@ -261,12 +265,12 @@ function newCard(tid = 'school') {
   const t = tpl(tid);
   return { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), template: t.id,
     data: {}, images: {}, enabled: Object.fromEntries(FIELDS.map(f => [f[0], true])),
-    style: { primary: t.primary, accent: t.accent, bg: t.bg, font: t.font, textScale: 1, orientation: t.orientation, title: t.title, terms: 'This card is the property of the organization. If found, please return it to the address of the issuing organization.' },
+    style: { deco: t.style, primary: t.primary, accent: t.accent, bg: t.bg, font: t.font, textScale: 1, orientation: t.orientation, title: t.title, terms: 'This card is the property of the organization. If found, please return it to the address of the issuing organization.' },
     layout: { front: {}, back: {} }, props: { front: {}, back: {} }, extras: [] };
 }
 
 function defaults(card, side) {
-  const [W, H] = size(card), p = W < H, st = tpl(card.template).style;
+  const [W, H] = size(card), p = W < H, st = card.style.deco || tpl(card.template).style;
   if (side === 'front') {
     if (p) return { logo:[34,34,108,108], org:[158,40,450,68], title:[158,108,450,38], photo:[204,188,230,278], name:[30,482,578,58], designation:[30,540,578,36], fields:[62,590,514,270], barcode:[40,875,330,92], signature:[410,868,190,104] };
     const x = st === 'side' ? 90 : 0;
@@ -330,7 +334,7 @@ function wrap(g, text, w) {
 }
 
 function decorate(g, card, side, W, H) {
-  const { primary: P, accent: A, bg } = card.style, st = tpl(card.template).style, p = W < H;
+  const { primary: P, accent: A, bg } = card.style, st = card.style.deco || tpl(card.template).style, p = W < H;
   const hh = p ? 160 : 138;
   const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); };
@@ -352,6 +356,7 @@ function decorate(g, card, side, W, H) {
 const isDark = hex => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128; };
 
 function verifyText(card, settings) {
+  if (card.vid) return SITE_URL + '?v=' + card.vid;
   const id = card.data.idno || card.id; const base = (settings.verifyUrl || '').trim();
   return base ? base + (base.includes('?') ? '&' : '?') + 'id=' + encodeURIComponent(id) : 'ID:' + id;
 }
@@ -404,7 +409,7 @@ async function render(canvas, card, side, scale, settings) {
       const f = r.field, fs = r.fs * (r.size || 1), lw = Math.min(r.lw * (r.size || 1), r.w * .5);
       g.font = `500 ${fs}px "${F}", sans-serif`;
       const lines = wrap(g, fieldText(card, f), r.w - lw).slice(0, Math.max(1, Math.round(r.h / (fs * 1.22))));
-      fit(g, SHORT[f] + ':', r.x, r.y + fs * .6, lw - 8, fs, F, 700, tone(nameColor), 'left');
+      fit(g, (card.style.labels?.[f] || SHORT[f]) + ':', r.x, r.y + fs * .6, lw - 8, fs, F, 700, tone(nameColor), 'left');
       g.font = `500 ${fs}px "${F}", sans-serif`; g.fillStyle = tone(ink); g.textAlign = 'left';
       lines.forEach((ln, n) => g.fillText(ln, r.x + lw, r.y + fs * .6 + n * fs * 1.22));
     }
@@ -458,6 +463,8 @@ const Cloud = (() => {
     'auth/weak-password': 'Password kam se kam 6 characters ka rakhein',
     'auth/too-many-requests': 'Bahut koshish ho gayi, thodi der baad try karein',
     'auth/network-request-failed': 'Internet check karein',
+    'auth/popup-closed-by-user': 'Google window band ho gayi', 'auth/popup-blocked': 'Browser ne popup roka, popup allow karein', 'auth/requires-recent-login': 'Ek baar logout karke dobara login karein',
+    'auth/account-exists-with-different-credential': 'Is email se pehle doosre tareeke se account bana hai',
     'auth/operation-not-allowed': 'Firebase mein Email/Password sign-in on nahi hai',
     'auth/unauthorized-domain': 'Ye domain Firebase Authorized domains mein nahi hai',
     'permission-denied': 'Permission nahi mili: Firestore Rules check karein',
@@ -469,6 +476,8 @@ const Cloud = (() => {
   const col = () => F.collection(db, 'users', auth.currentUser.uid, 'cards');
   const settingsDoc = () => F.doc(db, 'users', auth.currentUser.uid, 'meta', 'settings');
   return {
+    sdk: () => ({ A, F, auth, db }),
+    wait,
     ready: false,
     message: e => MESSAGES[e && e.code] || (e && e.message) || 'Kuch galat hua',
     async init(onUser) {
@@ -493,6 +502,170 @@ const Cloud = (() => {
     saveSettings: obj => wait(F.setDoc(settingsDoc(), { json: JSON.stringify(obj), updatedAt: Date.now() }))
   };
 })();
+</script><script>/* account, verification and admin calls; uses the SDK handles kept by Cloud */
+Object.assign(Cloud, {
+  google() { const { A, auth } = this.sdk(); return A.signInWithPopup(auth, new A.GoogleAuthProvider()); },
+  sendVerification() { const { A, auth } = this.sdk(); return A.sendEmailVerification(auth.currentUser); },
+  async reauth(password) {
+    const { A, auth } = this.sdk(), u = auth.currentUser;
+    if (password === null) return A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+    return A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, password));
+  },
+  async deleteAccount() {
+    const { A, F, auth, db } = this.sdk(), uid = auth.currentUser.uid;
+    for (const [snapQuery] of [[F.query(F.collection(db, 'verify'), F.where('owner', '==', uid))], [F.collection(db, 'users', uid, 'cards')], [F.collection(db, 'users', uid, 'meta')]]) {
+      const snap = await F.getDocs(snapQuery), refs = []; snap.forEach(d => refs.push(d.ref));
+      for (const r of refs) await F.deleteDoc(r);
+    }
+    await F.deleteDoc(F.doc(db, 'users', uid));
+    await A.deleteUser(auth.currentUser);
+  },
+  putRecord(vid, data) { const { F, db } = this.sdk(); return this.wait(F.setDoc(F.doc(db, 'verify', vid), data)); },
+  dropRecord(vid) { const { F, db } = this.sdk(); return this.wait(F.deleteDoc(F.doc(db, 'verify', vid))); },
+  async getRecord(vid) { const { F, db } = this.sdk(), d = await this.wait(F.getDoc(F.doc(db, 'verify', vid))); return d.exists() ? d.data() : null; },
+  async getSite() { const { F, db } = this.sdk(), d = await this.wait(F.getDoc(F.doc(db, 'site', 'public')), 8000); return d.exists() ? d.data() : {}; },
+  saveSite(data) { const { F, db } = this.sdk(); return this.wait(F.setDoc(F.doc(db, 'site', 'public'), data)); },
+  profile(data) { const { F, auth, db } = this.sdk(); return this.wait(F.setDoc(F.doc(db, 'users', auth.currentUser.uid), data, { merge: true })); },
+  async isAdmin() { const { F, auth, db } = this.sdk(); return (await this.wait(F.getDoc(F.doc(db, 'admins', auth.currentUser.uid)))).exists(); },
+  async listUsers() {
+    const { F, db } = this.sdk(), users = [], blocked = new Set();
+    (await this.wait(F.getDocs(F.collection(db, 'users')))).forEach(d => users.push({ uid: d.id, ...d.data() }));
+    (await this.wait(F.getDocs(F.collection(db, 'blocked')))).forEach(d => blocked.add(d.id));
+    return users.map(u => ({ ...u, blocked: blocked.has(u.uid) }));
+  },
+  block(uid, on) { const { F, db } = this.sdk(), ref = F.doc(db, 'blocked', uid); return this.wait(on ? F.setDoc(ref, { at: Date.now() }) : F.deleteDoc(ref)); }
+});
+</script><script>/* Information pages, template catalogue and the public verification page */
+const SITE_URL = 'https://memoracreationscare-code.github.io/id-card/';
+let site = { announcement: '', contactEmail: '', proPrice: '', businessPrice: '' };
+
+/* more templates, grouped by category; they reuse the built-in decorations */
+const CATEGORY = { school:'Education', college:'Education', student:'Education', teacher:'Education', employee:'Business', company:'Business', staff:'Business', visitor:'Events', hospital:'Medical', custom:'Other' };
+TEMPLATES.forEach(t => t.category = CATEGORY[t.id]);
+[['university','University ID Card','Education','UNIVERSITY','frame','landscape','#1e3a5f','#b08d57'],
+ ['library','Library Card','Education','LIBRARY MEMBER','band','landscape','#3f2d20','#d4a373'],
+ ['coaching','Coaching Institute ID Card','Education','COACHING','wave','portrait','#0e7490','#f59e0b'],
+ ['corporate','Corporate ID Card','Business','CORPORATE','side','portrait','#1f2937','#eab308'],
+ ['office','Office ID Card','Business','OFFICE','split','landscape','#334155','#38bdf8'],
+ ['contractor','Contractor ID Card','Business','CONTRACTOR','stripes','portrait','#9a3412','#fbbf24'],
+ ['medical','Medical Staff ID','Medical','MEDICAL','cross','landscape','#0f766e','#ef4444'],
+ ['healthcare','Healthcare Worker ID','Medical','HEALTHCARE','arc','portrait','#155e75','#2dd4bf'],
+ ['event','Event Pass','Events','EVENT PASS','diagonal','portrait','#581c87','#f472b6'],
+ ['conference','Conference Badge','Events','DELEGATE','dots','portrait','#1d4ed8','#06b6d4'],
+ ['exhibition','Exhibition Pass','Events','EXHIBITOR','wave','landscape','#831843','#fb923c'],
+ ['volunteer','Volunteer ID','Events','VOLUNTEER','arc','portrait','#166534','#facc15'],
+ ['membership','Membership Card','Other','MEMBER','diagonal','landscape','#18181b','#d4af37'],
+ ['club','Club ID Card','Other','CLUB MEMBER','dots','landscape','#9d174d','#8b5cf6'],
+ ['sports','Sports ID Card','Other','PLAYER','diagonal','portrait','#14532d','#f97316'],
+ ['general','General Organization ID Card','Other','MEMBER ID','band','portrait','#374151','#14b8a6']
+].forEach(([id,name,category,title,style,orientation,primary,accent]) => TEMPLATES.push({ id,name,category,title,style,orientation,primary,accent,bg:'#ffffff',font:'Segoe UI' }));
+const BUILTIN_COUNT = TEMPLATES.length, STYLES = ['arc','band','wave','side','diagonal','split','frame','stripes','cross','dots'];
+
+/* templates added by the admin (values are checked before use) */
+function applyAdminTemplates(list) {
+  TEMPLATES.length = BUILTIN_COUNT;
+  const hex = v => /^#[0-9a-f]{6}$/i.test(v);
+  for (const t of list || []) if (/^a[a-z0-9]+$/.test(t.id) && STYLES.includes(t.style) && ['portrait','landscape'].includes(t.orientation) && hex(t.primary) && hex(t.accent))
+    TEMPLATES.push({ ...t, name: String(t.name).slice(0, 40), title: String(t.title).slice(0, 30), category: 'Other', bg: '#ffffff', font: 'Segoe UI' });
+}
+
+const faqs = [
+  ['Kya ye free hai?', 'Haan. Abhi koi payment nahi li jati.'],
+  ['Mera data kahan save hota hai?', 'Login ke bina sirf isi browser mein. Login karne par aapke account mein Google Firebase par.'],
+  ['Card sahi size mein print kaise ho?', 'PDF download karein aur print dialog mein scale 100% ya Actual size rakhein.'],
+  ['Excel se cards kaise banayein?', 'Bulk Generator mein Sample CSV download karein, apna data bharein, upload karke columns map karein.'],
+  ['QR verification kya hai?', 'Editor mein chalu karne par QR ek public page kholta hai jisme card ka naam, organization, designation, ID aur validity dikhti hai. Sirf QR pehchan ka saboot nahi hai, vyakti ko bhi milaayein.']
+];
+const faqHtml = () => faqs.map(([q, a]) => `<details class="panel"><summary>${q}</summary><div><p>${a}</p></div></details>`).join('');
+const prose = (title, sub, html) => m => { m.innerHTML = head(title, sub) + `<div class="panel prose">${html}</div>`; };
+const contactLine = () => site.contactEmail ? `<p>Email: <b>${esc(site.contactEmail)}</b></p>` : '<p>Contact email abhi set nahi hua hai.</p>';
+const INFO = {
+  features: prose('Features', 'ID Card Studio mein kya-kya hai', '<ul><li>Front aur back editor, drag, resize, rotate, undo aur autosave</li><li>Excel/CSV se ek saath 500 cards</li><li>PDF, A4 sheet, PNG aur JPG (600 DPI)</li><li>QR, barcode aur optional online verification</li><li>Email ya Google login aur online save</li></ul>'),
+  pricing: m => { const plan = (name, price, items) => `<div class="panel"><h3>${name}</h3><p><b>${esc(price)}</b></p><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+    m.innerHTML = head('Pricing', 'Abhi sabhi features free hain. Paid plans chalu nahi hain.') + `<div class="cols">${plan('Free', 'Free', ['Sabhi templates','PDF, PNG, JPG','Bulk generation'])}${plan('Pro', site.proPrice || 'Jald', ['Premium designs (yojna)','Zyada projects (yojna)'])}${plan('Business', site.businessPrice || 'Jald', ['Team features (yojna)','Zyada limits (yojna)'])}</div>`; },
+  about: prose('About Us', 'Is website ke baare mein', '<p>ID Card Studio school, college, company, event aur membership ke ID card banane ka tool hai.</p><p>Sarkari ya official pehchan-patra, ya kisi sanstha ki nakal banana mana hai.</p>'),
+  contact: m => { m.innerHTML = head('Contact Us', 'Sawal ya shikayat ke liye') + `<div class="panel prose">${contactLine()}</div>`; },
+  help: m => { m.innerHTML = head('Help Center', 'Shuru karne ke steps') + `<div class="panel prose"><ol><li>Settings mein organization naam, logo aur signature daalein.</li><li>Templates se design chunein.</li><li>Editor mein details bharein, items ko khiska kar sajayein.</li><li>Save karein, phir PDF ya PNG download karein.</li></ol></div>` + faqHtml(); },
+  faq: m => { m.innerHTML = head('FAQ', 'Aam sawal') + faqHtml(); },
+  privacy: m => { m.innerHTML = head('Privacy Policy', 'Aapka data kaise rakha jata hai') + `<div class="panel prose">
+    <p><b>Kya rakha jata hai:</b> aapka email, aapke banaye cards (naam, photo aur bhari gayi details), settings, aur card aur download ki ginti.</p>
+    <p><b>Kahan:</b> login ke bina aapke browser mein; login par Google Firebase mein. Cards sirf aapke account se padhe ja sakte hain. Project chalane wale ke paas Firebase console se database ka access rehta hai.</p>
+    <p><b>Public:</b> sirf wo card jiski online verification aap chalu karein, aur sirf naam, organization, designation, ID number aur validity.</p>
+    <p><b>Delete:</b> Account page se apna account aur data hata sakte hain.</p>
+    <p><b>Bahari sevayein:</b> Google Firebase (login aur database), GitHub Pages (hosting), Google Fonts.</p>
+    <p>Kisi aur ka data daalne se pehle uski ijazat lein; bachchon ke liye school ya abhibhavak ki.</p>${contactLine()}</div>`; },
+  terms: prose('Terms and Conditions', 'Istemal ki sharten', '<ul><li>Sirf wahi cards banayein jinhe jari karne ka aapko adhikar hai.</li><li>Sarkari ID, police ya kisi sanstha ki nakal banana mana hai.</li><li>Daali gayi jaankari ki zimmedari aapki hai.</li><li>Galat istemal par account band kiya ja sakta hai.</li><li>Service "jaisi hai" di jati hai; zaroori data ka backup rakhein.</li></ul>')
+};
+const FOOTER = ['features','pricing','about','contact','help','faq','privacy','terms'];
+</script><script>/* verification, admin panel and account actions */
+let isAdmin = false;
+const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+const recordFor = (card, status) => ({ owner: user.uid, status, name: String(card.data.name || ''), org: String(card.data.org || ''), designation: String(card.data.designation || ''),
+  idno: String(card.data.idno || ''), expiry: String(card.data.expiry || ''), type: card.style.title, updatedAt: Date.now() });
+
+async function verificationDialog(card, done) {
+  if (!user) return toast('Online verification ke liye pehle login karein', true);
+  if (!String(card.data.name || '').trim()) return toast('Pehle Full Name likhein', true);
+  const on = card.vid && card.verifyStatus === 'active';
+  const ok = await ask(on ? 'Is card ko REVOKE karein? QR scan par "Revoked" dikhega.' : 'Ye jaankari QR scan karne wale kisi bhi vyakti ko dikhegi: naam, organization, designation, ID number, validity. Photo, phone aur pata nahi. Chalu karein?');
+  if (!ok) return;
+  const vid = card.vid || randomId(), status = on ? 'revoked' : 'active';
+  await Cloud.putRecord(vid, recordFor(card, status)).catch(e => { throw new Error(Cloud.message(e)); });
+  card.vid = vid; card.verifyStatus = status; done(); toast(on ? 'Card revoke ho gaya' : 'Verification chalu ho gayi, QR badal gaya hai');
+}
+
+async function verifyPage(vid) {
+  document.body.innerHTML = '<div class="center panel" id="v" style="margin:8vh auto;max-width:420px">Jaanch ho rahi hai…</div>';
+  const box = document.getElementById('v'), fail = t => box.innerHTML = `<h1>Verification</h1><p>${esc(t)}</p>`;
+  if (!/^[a-z0-9]{20}$/.test(vid)) return fail('Ye link sahi nahi hai.');
+  if (!await Cloud.init(() => {})) return fail('Verification service tak nahi pahunch paye. Internet check karein.');
+  try {
+    const r = await Cloud.getRecord(vid); if (!r) return fail('Is code ka koi record nahi mila.');
+    const today = new Date().toLocaleDateString('en-CA'), state = r.status !== 'active' ? ['REVOKED', '#b91c1c'] : /^\d{4}-\d\d-\d\d$/.test(r.expiry) && r.expiry < today ? ['EXPIRED', '#b45309'] : ['ACTIVE', '#15803d'];
+    box.innerHTML = `<h1 style="color:${state[1]}">${state[0]}</h1>` + [['Naam', r.name], ['Organization', r.org], ['Designation', r.designation], ['ID Number', r.idno], ['Valid till', fmtDate(r.expiry)], ['Card', r.type]]
+      .filter(x => x[1]).map(([k, v]) => `<p><span class="hint">${k}</span><br><b>${esc(v)}</b></p>`).join('')
+      + '<p class="hint">Ye jaankari card jari karne wale account ne di hai. Sirf QR pehchan ka saboot nahi hai; vyakti aur card ko milaayein.</p>';
+  } catch (e) { fail(Cloud.message(e)); }
+}
+
+async function adminView(m) {
+  if (!user || !isAdmin) { m.innerHTML = head('Admin', 'Sirf admin account ke liye.'); return; }
+  m.innerHTML = head('Admin Panel', 'Users, templates aur website settings') + '<div id="adm" class="panel">Load ho raha hai…</div>';
+  let users, data;
+  try { [users, data] = await Promise.all([Cloud.listUsers(), Cloud.getSite()]); } catch (e) { $('#adm').textContent = Cloud.message(e); return; }
+  if (view !== 'admin') return;
+  const month = Date.now() - 30 * 864e5, sum = k => users.reduce((n, u) => n + (Number(u[k]) || 0), 0), list = data.templates || [];
+  const save = async patch => { Object.assign(data, patch); await Cloud.saveSite(data); site = { ...site, ...data }; applyAdminTemplates(data.templates); toast('Save ho gaya'); go('admin'); };
+  $('#adm').outerHTML = `<div class="stats">${[['Users', users.length], ['Active (30 din)', users.filter(u => u.lastSeen > month).length], ['Saved cards', sum('cards')], ['Downloads', sum('downloads')]].map(([k, v]) => `<div class="panel"><div><b>${v}</b><span class="hint">${k}</span></div></div>`).join('')}</div>
+  <div class="panel" style="overflow:auto"><h3>Users</h3><table><tr><th>Email</th><th>Cards</th><th>Aakhri baar</th><th></th></tr>${users.map(u => `<tr><td>${esc(u.email)}</td><td>${Number(u.cards) || 0}</td><td>${u.lastSeen ? new Date(u.lastSeen).toLocaleDateString('en-IN') : ''}</td><td><button class="btn ${u.blocked ? '' : 'd'}" data-block="${esc(u.uid)}" data-on="${u.blocked ? '' : '1'}">${u.blocked ? 'Unblock' : 'Block'}</button></td></tr>`).join('')}</table></div>
+  <div class="cols"><form class="panel" id="siteForm"><h3>Website settings</h3>${[['announcement','Announcement (sabko dikhega)'],['contactEmail','Contact email (public)'],['proPrice','Pro price (sirf dikhane ke liye)'],['businessPrice','Business price (sirf dikhane ke liye)']].map(([k, l]) => `<div class="field"><label>${l}</label><input name="${k}" maxlength="140" value="${esc(data[k] || '')}"></div>`).join('')}<button class="btn p">Save</button></form>
+  <form class="panel" id="tplForm"><h3>Template jodein</h3><div class="field"><label>Naam</label><input name="name" required maxlength="40"></div><div class="field"><label>Card title</label><input name="title" required maxlength="30"></div>
+  <div class="two"><div class="field"><label>Design</label><select name="style">${STYLES.map(s => `<option>${s}</option>`).join('')}</select></div><div class="field"><label>Layout</label><select name="orientation"><option>portrait</option><option>landscape</option></select></div><div class="field"><label>Main color</label><input type="color" name="primary" value="#4f46e5"></div><div class="field"><label>Accent</label><input type="color" name="accent" value="#f59e0b"></div></div>
+  <input type="hidden" name="id"><button class="btn p">Template save karein</button>
+  <table>${list.map(t => `<tr><td>${esc(t.name)}</td><td><button type="button" class="btn" data-tedit="${esc(t.id)}">Edit</button> <button type="button" class="btn d" data-tdel="${esc(t.id)}">Delete</button></td></tr>`).join('')}</table></form></div>`;
+  const run = (el, fn) => busy(el, () => fn().catch(e => { throw new Error(Cloud.message(e)); }));
+  m.querySelectorAll('[data-block]').forEach(b => b.onclick = () => run(b, async () => { if (b.dataset.block === user.uid) return toast('Apne aap ko block nahi kar sakte', true); await Cloud.block(b.dataset.block, !!b.dataset.on); go('admin'); }));
+  $('#siteForm').onsubmit = e => { e.preventDefault(); run(e.submitter, () => save(Object.fromEntries(new FormData(e.target)))); };
+  $('#tplForm').onsubmit = e => { e.preventDefault(); const t = Object.fromEntries(new FormData(e.target)); t.id ||= 'a' + Date.now().toString(36); run(e.submitter, () => save({ templates: [...list.filter(x => x.id !== t.id), t] })); };
+  m.querySelectorAll('[data-tedit]').forEach(b => b.onclick = () => { const t = list.find(x => x.id === b.dataset.tedit), f = $('#tplForm'); for (const k in t) if (f.elements[k]) f.elements[k].value = t[k]; f.scrollIntoView(); });
+  m.querySelectorAll('[data-tdel]').forEach(b => b.onclick = async () => { if (await ask('Ye template delete karein? Pehle se bane cards par asar nahi hoga.')) run(b, () => save({ templates: list.filter(x => x.id !== b.dataset.tdel) })); });
+}
+
+function accountExtras(m) {
+  const google = !!user.providerData?.some(p => p.providerId === 'google.com');
+  m.insertAdjacentHTML('beforeend', `<div class="panel center"><h3>Suraksha aur data</h3>${user.emailVerified === false ? '<p class="hint">Email verify nahi hua hai.</p><button class="btn" id="sendV">Verification email bhejein</button>' : ''}
+    <div class="row" style="margin-top:8px"><button class="btn" id="export">Mera data download</button></div>
+    <p class="hint">Account delete karne par saare cards aur verification records hamesha ke liye hat jayenge.</p>
+    ${google ? '' : '<div class="field"><label>Delete ke liye password likhein</label><input type="password" id="delPw" autocomplete="current-password"></div>'}<button class="btn d" id="delAcc">Account delete karein</button></div>`);
+  const sv = $('#sendV'); if (sv) sv.onclick = () => busy(sv, async () => { await Cloud.sendVerification().catch(e => { throw new Error(Cloud.message(e)); }); toast('Email bhej diya, spam bhi dekhein'); });
+  $('#export').onclick = e => busy(e.target, () => save(new Blob([JSON.stringify({ cards, settings })], { type: 'application/json' }), 'idcard-backup.json'));
+  $('#delAcc').onclick = e => busy(e.target, async () => {
+    const pw = google ? null : $('#delPw').value; if (!google && !pw) return toast('Password likhein', true);
+    if (!await ask('Account aur saara data hamesha ke liye delete karein? Ye wapas nahi aayega.')) return;
+    clearTimeout(auto?.timer); auto = null;
+    try { await Cloud.reauth(pw); await Cloud.deleteAccount(); toast('Account delete ho gaya'); } catch (x) { throw new Error(Cloud.message(x)); }
+  });
+}
 </script><script>const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = '', 3500); }
@@ -537,12 +710,15 @@ async function saveCards(list, progress) {
   for (let i = 0; i < list.length; i++) {
     let saved; try { saved = await cloudSave(list[i]); } catch (e) { throw new Error((list.length > 1 ? `${i} card save hue, baaki nahi: ` : "") + Cloud.message(e)); }
     cards = [saved, ...cards.filter(c => c.id !== saved.id)]; progress?.(i + 1);
+    if (saved.vid) await Cloud.putRecord(saved.vid, recordFor(saved, saved.verifyStatus)).catch(e => toast('Verification record update nahi hua: ' + Cloud.message(e), true));
   }
+  Cloud.profile({ cards: cards.length }).catch(e => console.warn(e));
 }
 async function removeCard(id) {
   if (auto && auto.card.id === id) { clearTimeout(auto.timer); auto = null; }
   await saving;
-  if (user) await Cloud.removeCard(id).catch(e => { throw fail(e); });
+  const gone = cards.find(c => c.id === id);
+  if (user) { if (gone?.vid) await Cloud.dropRecord(gone.vid).catch(e => { throw fail(e); }); await Cloud.removeCard(id).catch(e => { throw fail(e); }); }
   const next = cards.filter(c => c.id !== id); if (!user) await put('cards', next); cards = next;
 }
 async function saveSettings() {
@@ -566,7 +742,12 @@ async function loadData() {
 async function onUser(u) {
   const changed = (u?.uid || null) !== (user?.uid || null);
   user = u; cloudState = 'ready';
-  if (changed) { cur = null; bulk = null; selected = null; cards = []; history_ = []; $('main').innerHTML = '<p class="sub">Data load ho raha hai…</p>'; await loadData(); go(view === 'edit' ? 'home' : view); }
+  if (changed) { cur = null; bulk = null; selected = null; cards = []; history_ = []; $('main').innerHTML = '<p class="sub">Data load ho raha hai…</p>'; await loadData(); isAdmin = false; go(view === 'edit' ? 'home' : view);
+    if (user) {
+      Cloud.profile({ email: user.email || '', lastSeen: Date.now(), cards: cards.length }).catch(e => console.warn(e));
+      Cloud.isAdmin().then(a => { isAdmin = a; if (a && view !== 'edit') go(view); }).catch(e => console.warn(e));
+    }
+  }
   else if (view === 'account') go('account');
 }
 
@@ -575,7 +756,8 @@ function accountView(m) {
   if (!user) {
     m.innerHTML = `<form class="panel center" id="auth"><h1>Login / Signup</h1><p class="sub">Login karne par cards online save honge aur kisi bhi device par milenge.</p><div class="field"><label>Email</label><input type="email" id="em" required autocomplete="email"></div>
     <div class="field"><label>Password</label><input type="password" id="pw" minlength="6" autocomplete="current-password"></div>
-    <div class="row"><button class="btn p" value="in">Login</button><button class="btn" value="up">Naya account</button><button class="btn" value="reset">Password bhool gaye?</button></div></form>`;
+    <div class="row"><button class="btn p" value="in">Login</button><button class="btn" value="up">Naya account</button><button class="btn" value="reset">Password bhool gaye?</button></div><div class="row" style="margin-top:10px"><button type="button" class="btn" id="google">Google se login</button></div><p class="hint">Account banane ka matlab hai aap Terms aur Privacy Policy se sehmat hain.</p></form>`;
+    $('#google').onclick = e => busy(e.target, () => Cloud.google().catch(x => { throw fail(x); }));
     $('#auth').onsubmit = e => {
       e.preventDefault(); const kind = e.submitter?.value || 'in', email = $('#em').value.trim(), pass = $('#pw').value;
       if (!email) return toast('Email likhein', true);
@@ -583,7 +765,7 @@ function accountView(m) {
       busy(e.submitter || $('#auth button'), async () => {
         try {
           if (kind === 'reset') { await Cloud.reset(email); toast('Agar account hai to reset link email par aa jayega (spam bhi dekhein)'); }
-          else { await (kind === 'up' ? Cloud.signUp : Cloud.logIn)(email, pass); toast(kind === 'up' ? 'Account ban gaya' : 'Login ho gaya'); }
+          else { await (kind === 'up' ? Cloud.signUp : Cloud.logIn)(email, pass); if (kind === 'up') await Cloud.sendVerification().catch(() => {}); toast(kind === 'up' ? 'Account ban gaya' : 'Login ho gaya'); }
         } catch (x) { throw fail(x); }
       });
     };
@@ -601,6 +783,7 @@ function accountView(m) {
   });
   $('#reload').onclick = e => busy(e.target, async () => { await loadData(); go('account'); });
   $('#out').onclick = e => busy(e.target, () => Cloud.logOut());
+  accountExtras(m);
 }
 
 let cur, side = 'front', selected = null, view = 'home', bulk = null;
@@ -645,7 +828,7 @@ async function makePdf(list, sheet, progress) {
   const add = async (c, s) => pdf.embedPng(await (await blobOf(await sideImg(c, s), 'image/png')).arrayBuffer());
   const mm = c => c.style.orientation === 'portrait' ? [53.98 * PT, 85.6 * PT] : [85.6 * PT, 53.98 * PT];
   if (!sheet) {
-    for (let i = 0; i < list.length; i++) { for (const s of ['front', 'back']) { const [w, h] = mm(list[i]); pdf.addPage([w, h]).drawImage(await add(list[i], s), { x: 0, y: 0, width: w, height: h }); } progress?.(i + 1); }
+    for (let i = 0; i < list.length; i++) { for (const s of ['front', 'back']) { const [w, h] = mm(list[i]); pdf.addPage([w, h]).drawImage(await add(list[i], s), { x: 0, y: 0, width: w, height: h }); } progress?.(i + 1); await new Promise(r => setTimeout(r)); }
   } else { // A4: fronts page then mirrored backs page, for duplex printing
     const AW = 210 * PT, AH = 297 * PT, [w, h] = mm(list[0]), gap = 4 * PT;
     const cols = Math.floor((AW - 2 * gap) / (w + gap)), rows = Math.floor((AH - 2 * gap) / (h + gap)), per = cols * rows;
@@ -665,7 +848,8 @@ async function makePdf(list, sheet, progress) {
   }
   return new Blob([await pdf.save()], { type: 'application/pdf' });
 }
-async function log(what, count) { history_.unshift({ what, count, at: new Date().toLocaleString('en-IN') }); history_ = history_.slice(0, 100); await put(historyKey(), history_); }
+async function log(what, count) { history_.unshift({ what, count, at: new Date().toLocaleString('en-IN') }); history_ = history_.slice(0, 100); await put(historyKey(), history_);
+  if (user) Cloud.profile({ downloads: history_.reduce((a, h) => a + h.count, 0), lastSeen: Date.now() }).catch(e => console.warn(e)); }
 async function busy(btn, fn) { btn.disabled = true; try { await fn(); } catch (e) { console.error(e); toast(e.code === 'declined' ? 'Download cancel hua' : 'Error: ' + e.message, true); } finally { btn.disabled = false; } }
 
 async function exportCard(c, type) {
@@ -712,18 +896,23 @@ function go(v) {
   const btn = k => `<button data-go="${k}" class="${on(k)}">${icon(k)}<span>${NAV.find(n => n[0] === k)[1]}</span></button>`;
   $('nav').innerHTML = `<div class="brand"><span>${icon('mine')}</span>ID Card Studio</div>` + btn('home') + '<small>Banayein</small>' + ['new','templates','bulk'].map(btn).join('')
     + '<small>Mera data</small>' + ['mine','history'].map(btn).join('')
-    + `<div class="acct">${btn('settings')}<button data-go="account" class="${on('account')}" title="${esc(user?.email || '')}">${icon('account')}<span>${user ? esc(user.email) : 'Login / Signup'}</span></button></div>`;
-  $('main').innerHTML = ''; VIEWS[view]($('main')); window.scrollTo(0, 0);
+    + `<div class="acct">${isAdmin ? `<button data-go="admin" class="${on('admin')}">${icon('shield')}<span>Admin</span></button>` : ''}${btn('settings')}<button data-go="account" class="${on('account')}" title="${esc(user?.email || '')}">${icon('account')}<span>${user ? esc(user.email) : 'Login / Signup'}</span></button></div>`;
+  $('main').innerHTML = ''; VIEWS[view]($('main'));
+  const titles = { features:'Features', pricing:'Pricing', about:'About Us', contact:'Contact Us', help:'Help Center', faq:'FAQ', privacy:'Privacy Policy', terms:'Terms' };
+  if (site.announcement && view !== 'admin') $('main').insertAdjacentHTML('afterbegin', `<div class="panel announce">${esc(site.announcement)}</div>`);
+  $('main').insertAdjacentHTML('beforeend', `<footer class="links">${FOOTER.map(k => `<button data-go="${k}">${titles[k]}</button>`).join('')}</footer>`); window.scrollTo(0, 0);
 }
 function thumbs(el, list) { list.forEach(c => { const cv = el.querySelector(`canvas[data-t="${c.id}"]`); if (cv) render(cv, c, 'front', .5, settings); }); }
-function templateGrid(el) {
-  const list = TEMPLATES.map(t => sample(t.id));
-  el.insertAdjacentHTML('beforeend', `<div class="grid">${list.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${tpl(c.template).name}</b><div class="hint">${c.style.orientation}</div></button>`).join('')}</div>`);
+function templateGrid(el, only = TEMPLATES) {
+  const list = only.map(t => sample(t.id));
+  el.insertAdjacentHTML('beforeend', `<div class="grid">${list.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${esc(tpl(c.template).name)}</b><div class="hint">${tpl(c.template).category} · ${c.style.orientation}</div></button>`).join('')}</div>`);
   thumbs(el, list);
 }
-const head = (title, sub, extra = '') => `<div class="head"><div class="title"><span class="badge">${icon(view === 'edit' ? 'new' : view)}</span><div><h1>${title}</h1><p class="sub">${sub}</p></div></div>${extra}</div>`;
+const head = (title, sub, extra = '') => `<div class="head"><div class="title"><span class="badge">${icon(view === 'edit' ? 'new' : PATHS[view] ? view : 'shield')}</span><div><h1>${title}</h1><p class="sub">${sub}</p></div></div>${extra}</div>`;
 const cardTile = c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`;
 const VIEWS = {
+  ...INFO,
+  admin: adminView,
   home(m) {
     const recent = cards.slice(0, 4), shows = [sample('school'), sample('company')], picks = ['student','teacher','hospital','company'].map(sample);
     shows.forEach((c, i) => c.id = 'fan' + i);
@@ -736,10 +925,21 @@ const VIEWS = {
     <div class="section"><h2>Popular templates</h2><button class="btn" data-go="templates">Sabhi dekhein</button></div>
     <div class="grid">${picks.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${tpl(c.template).name}</b><div class="hint">Click karke shuru karein</div></button>`).join('')}</div>
     <h2>Sab kuch ek jagah</h2><div class="grid">${feature('bulk','g1','Bulk generator','Excel ya CSV se ek saath 500 cards','bulk')}${feature('qr','g2','QR aur barcode','Har card par ID ke saath apne aap','new')}${feature('down','g3','Print-ready export','PDF, A4 sheet, PNG aur JPG','new')}${feature('settings','g4','Apni branding','Logo, naam aur signature ek baar set karein','settings')}</div>
-    <footer>ID Card Studio · CR80 size 85.6 × 53.98 mm</footer>`;
+    `;
     thumbs(m, [...shows, ...recent, ...picks]);
   },
-  templates(m) { m.innerHTML = head('ID Card Templates', 'Kisi bhi design par click karke editor kholein.'); templateGrid(m); },
+  templates(m) {
+    const cats = ['All', ...new Set(TEMPLATES.map(t => t.category))];
+    m.innerHTML = head('ID Card Templates', `${TEMPLATES.length} designs. Kisi par click karke editor kholein.`) + `<div class="panel row"><input class="search" id="tq" placeholder="Template dhoondein" aria-label="Template dhoondein" style="width:240px"><select id="tc" style="width:170px">${cats.map(c => `<option>${c}</option>`).join('')}</select><select id="ts" style="width:170px"><option value="">Popular pehle</option><option value="az">Naam A-Z</option></select></div><div id="tg"></div>`;
+    const show = () => {
+      const q = $('#tq').value.trim().toLowerCase(), c = $('#tc').value;
+      const list = TEMPLATES.filter(t => (c === 'All' || t.category === c) && t.name.toLowerCase().includes(q));
+      if ($('#ts').value) list.sort((a, b) => a.name.localeCompare(b.name));
+      $('#tg').innerHTML = list.length ? '' : '<div class="panel">Koi template nahi mila.</div>';
+      if (list.length) templateGrid($('#tg'), list);
+    };
+    $('#tq').oninput = $('#tc').onchange = $('#ts').onchange = show; show();
+  },
   mine(m) {
     m.innerHTML = head('My ID Cards', user ? 'Aapke account mein online save cards.' : 'Ye cards sirf is browser mein hain. Online save ke liye login karein.', `<div class="row"><input class="search" id="q" placeholder="Naam ya ID number se dhoondein" aria-label="Cards dhoondein"><button class="btn p" data-go="new">+ Naya card</button></div>`) + '<div id="list"></div>';
     const show = () => {
@@ -800,7 +1000,7 @@ window.addEventListener('beforeunload', e => { if (auto) { flushSave(); e.preven
 /* ---------- editor ---------- */
 const openGroups = new Set();
 let undoStack = [], redoStack = [], stackFor = null, keyHandler = null;
-const snapshot = c => ({ template: c.template, data: { ...c.data }, images: { ...c.images }, enabled: { ...c.enabled }, style: { ...c.style },
+const snapshot = c => ({ template: c.template, data: { ...c.data }, images: { ...c.images }, enabled: { ...c.enabled }, style: { ...c.style, labels: { ...c.style.labels } },
   layout: { front: { ...c.layout.front }, back: { ...c.layout.back } }, props: JSON.parse(JSON.stringify(c.props)), extras: c.extras.map(e => ({ ...e })) });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -830,13 +1030,14 @@ function editor(m) {
   <div class="field"><label>Font</label><select data-s="font">${['Segoe UI','Arial','Verdana','Trebuchet MS','Georgia','Times New Roman','Courier New'].map(f => `<option ${f === s.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
   <div class="field"><label>Text size</label><input type="range" data-s="textScale" min="0.7" max="1.3" step="0.05" value="${s.textScale}"></div>
   <div class="field"><label>Layout</label><select data-s="orientation">${['portrait','landscape'].map(o => `<option ${o === s.orientation ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
-  </div><div class="field"><label>Card title</label><input data-s="title" maxlength="30" value="${esc(s.title)}"></div><div class="field"><label>Back side note</label><textarea data-s="terms" maxlength="220" rows="3">${esc(s.terms)}</textarea></div></div></details></div>
+  </div><details><summary>Field ke naam badlein</summary><div class="two">${Object.keys(SHORT).map(f => `<div class="field"><label>${LABEL[f]}</label><input data-label="${f}" maxlength="16" placeholder="${SHORT[f]}" value="${esc(s.labels?.[f])}"></div>`).join('')}</div></details>
+  <div class="field"><label>Card title</label><input data-s="title" maxlength="30" value="${esc(s.title)}"></div><div class="field"><label>Back side note</label><textarea data-s="terms" maxlength="220" rows="3">${esc(s.terms)}</textarea></div></div></details></div>
   <div class="preview panel">
   <div class="tools"><button class="btn" id="undo" title="Ctrl+Z">↶ Undo</button><button class="btn" id="redo" title="Ctrl+Y">↷ Redo</button><button class="btn" id="addText">+ Text</button><label class="btn">+ Photo / Image<input type="file" id="addImage" accept="image/*" hidden></label><button class="btn" id="addBox">+ Box</button></div>
-  <div class="tools"><button class="btn" data-side="front">Front</button><button class="btn" data-side="back">Back</button><button class="btn" id="unhide">Hataye items wapas</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div>
-  <div class="stage" tabindex="0"><canvas id="cv"></canvas><div class="guide v" hidden></div><div class="guide h" hidden></div><div class="sel" hidden><i></i></div></div>
+  <div class="tools"><label class="hint">Zoom <input type="range" id="zoom" min="50" max="200" step="10" value="100"></label></div><div class="tools"><button class="btn" data-side="front">Front</button><button class="btn" data-side="back">Back</button><button class="btn" id="unhide">Hataye items wapas</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div>
+  <div class="zoombox"><div class="stage" tabindex="0"><canvas id="cv"></canvas><div class="guide v" hidden></div><div class="guide h" hidden></div><div class="sel" hidden><i></i></div></div></div>
   <p class="hint">CR80 size 85.6 × 53.98 mm · export 600 DPI</p>
-  <div class="actions"><button class="btn p" id="saveC">Save card</button></div><div class="status" id="status" role="status">${saveState}</div>
+  <div class="actions"><button class="btn p" id="saveC">Save card</button><button class="btn" id="vbtn">${c.verifyStatus === 'active' ? 'QR verification revoke karein' : 'QR verification chalu karein'}</button></div><div class="status" id="status" role="status">${saveState}</div>
   <div class="actions"><button class="btn" data-x="pdf" title="2 pages: front aur back, exact card size">PDF</button><button class="btn" data-x="a4" title="A4 sheet par print karne ke liye">A4 PDF</button><button class="btn" data-x="png" title="Jo side khuli hai">PNG</button><button class="btn" data-x="jpg" title="Jo side khuli hai">JPG</button><button class="btn" id="print">Print</button></div>
   <div class="props" id="props"></div></div></div>`;
   const cv = $('#cv'), stage = $('.stage'), sel = $('.sel');
@@ -971,6 +1172,9 @@ function editor(m) {
 
   m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => busy(b, () => exportCard(c, b.dataset.x)));
   $('#print').onclick = e => busy(e.target, () => printCard(c));
+  $('#vbtn').onclick = e => busy(e.target, () => verificationDialog(c, () => { queueSave(c); editor(m); }));
+  $('#zoom').oninput = e => { const z = +e.target.value / 100; if (!stage.dataset.base) stage.dataset.base = cv.getBoundingClientRect().width; cv.style.maxWidth = cv.style.maxHeight = z === 1 ? '' : 'none'; cv.style.width = z === 1 ? '' : stage.dataset.base * z + 'px'; stage.style.maxWidth = z === 1 ? '' : 'none'; mark(); };
+  m.querySelectorAll('[data-label]').forEach(el => el.oninput = () => { s.labels = { ...s.labels, [el.dataset.label]: el.value }; changed(true); });
   $('#saveC').onclick = e => busy(e.target, async () => {
     const d = c.data;
     if (!String(d.name || '').trim()) return toast('Full Name zaroori hai', true);
@@ -1072,19 +1276,29 @@ function bulkView(m) {
   function preview() {
     const box = $('#bv'); if (!box || !bulk.head) return;
     if (!(bulk.map.name >= 0)) { box.innerHTML = '<div class="panel">Full Name column map karein.</div>'; return; }
-    const list = bulkCards(), noPhoto = list.filter(c => !c.images.photo).length;
-    const dup = list.length - new Set(list.map(c => c.data.idno)).size;
-    box.innerHTML = `<div class="panel"><h3>5. ${list.length} cards taiyar</h3><p class="hint">${noPhoto} cards mein photo nahi.${dup ? ` <b>Dhyan dein: ${dup} ID number repeat ho rahe hain.</b>` : ''} Preview pehle 24 cards ka hai; download sabhi ka hoga.</p><div class="row"><button class="btn p" data-b="pdf">Sabhi cards PDF</button><button class="btn" data-b="a4">A4 sheet PDF</button><button class="btn" data-b="zip">ZIP (PNG)</button><button class="btn" data-b="save">My Cards mein save</button></div><progress id="pg" value="0" max="${list.length}" hidden></progress></div>
+    const all = bulkCards(), issues = [], seenIds = new Set();
+    all.forEach((c, i) => {
+      const d = c.data, bad = [];
+      if (!String(d.name || '').trim()) bad.push('naam khali');
+      if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) bad.push('email galat');
+      if (d.phone && !/^[+\d][\d\s()-]{5,19}$/.test(d.phone)) bad.push('phone galat');
+      for (const k of ['dob','doj','expiry']) if (d[k] && !/^\d{4}-\d\d-\d\d$/.test(d[k])) bad.push(LABEL[k] + ' DD-MM-YYYY mein likhein');
+      if (seenIds.has(d.idno)) bad.push('ID repeat'); seenIds.add(d.idno);
+      if (bad.length) issues.push({ i, text: `Row ${i + 2}: ${bad.join(', ')}` });
+    });
+    const skip = new Set(issues.map(x => x.i)), list = all.filter((c, i) => !skip.has(i)), noPhoto = list.filter(c => !c.images.photo).length;
+    box.innerHTML = `<div class="panel"><h3>5. ${list.length} cards taiyar</h3><p class="hint">${noPhoto} cards mein photo nahi.${issues.length ? ` <b>${issues.length} rows mein galti hai, wo chhodi jayengi:</b><br>${issues.slice(0, 10).map(x => esc(x.text)).join('<br>')}<br>` : ''} Preview pehle 24 cards ka hai; download sabhi ka hoga.</p><div class="row"><button class="btn p" data-b="pdf">Sabhi cards PDF</button><button class="btn" data-b="a4">A4 sheet PDF</button><button class="btn" data-b="zip">ZIP (PNG)</button><button class="btn" data-b="save">My Cards mein save</button></div><progress id="pg" value="0" max="${list.length}" hidden></progress></div>
     <div class="grid">${list.slice(0, 24).map((c, i) => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(c.data.idno)}</div><button class="btn" data-one="${i}">PDF download</button></div>`).join('')}</div>`;
     thumbs(box, list.slice(0, 24));
     box.querySelectorAll('[data-one]').forEach(b => b.onclick = () => busy(b, () => exportCard(list[+b.dataset.one], 'pdf')));
     box.querySelectorAll('[data-b]').forEach(b => b.onclick = () => busy(b, async () => {
-      const kind = b.dataset.b, pg = $('#pg'); pg.hidden = false; pg.value = 0; const step = n => pg.value = n;
+      const kind = b.dataset.b, pg = $('#pg'); pg.hidden = false; pg.value = 0; const step = n => pg.value = n, breathe = () => new Promise(r => setTimeout(r));
+      if (!list.length) return toast('Koi sahi row nahi hai', true);
       if (kind === 'save') { await saveCards(list, step); toast(list.length + ' cards save ho gaye'); }
       else {
         if (kind === 'zip') {
           const zip = new JSZip();
-          for (let i = 0; i < list.length; i++) { const nm = String(i + 1).padStart(3, '0') + '-' + fileName(list[i]); for (const s of ['front','back']) zip.file(`${nm}-${s}.png`, await blobOf(await sideImg(list[i], s), 'image/png')); step(i + 1); }
+          for (let i = 0; i < list.length; i++) { const nm = String(i + 1).padStart(3, '0') + '-' + fileName(list[i]); for (const s of ['front','back']) zip.file(`${nm}-${s}.png`, await blobOf(await sideImg(list[i], s), 'image/png')); step(i + 1); await breathe(); }
           await save(await zip.generateAsync({ type: 'blob' }), 'id-cards.zip');
         } else await save(await makePdf(list, kind === 'a4', step), 'id-cards.pdf');
         await log('Bulk ' + kind.toUpperCase(), list.length); toast('Download shuru ho gaya');
@@ -1105,7 +1319,10 @@ document.addEventListener('click', async e => {
   else if (d.del && await ask('Ye ID card hamesha ke liye delete karein?')) { try { await removeCard(d.del); go('mine'); toast('Card delete ho gaya'); } catch (x) { toast(x.message, true); } }
 });
 (async () => {
+  const vid = new URLSearchParams(location.search).get('v');
+  if (vid !== null) return verifyPage(vid);
   idb = await openDB(); await loadData(); go('home');
-  if (!await Cloud.init(onUser)) { cloudState = 'off'; if (view === 'account') go('account'); }
+  if (!await Cloud.init(onUser)) { cloudState = 'off'; if (view === 'account') go('account'); return; }
+  try { const data = await Cloud.getSite(); site = { ...site, ...data }; applyAdminTemplates(data.templates); if (view !== 'edit') go(view); } catch (e) { console.warn(e); }
 })();
 </script></body></html>

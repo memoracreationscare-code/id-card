@@ -20,6 +20,8 @@ const Cloud = (() => {
     'auth/weak-password': 'Password kam se kam 6 characters ka rakhein',
     'auth/too-many-requests': 'Bahut koshish ho gayi, thodi der baad try karein',
     'auth/network-request-failed': 'Internet check karein',
+    'auth/popup-closed-by-user': 'Google window band ho gayi', 'auth/popup-blocked': 'Browser ne popup roka, popup allow karein', 'auth/requires-recent-login': 'Ek baar logout karke dobara login karein',
+    'auth/account-exists-with-different-credential': 'Is email se pehle doosre tareeke se account bana hai',
     'auth/operation-not-allowed': 'Firebase mein Email/Password sign-in on nahi hai',
     'auth/unauthorized-domain': 'Ye domain Firebase Authorized domains mein nahi hai',
     'permission-denied': 'Permission nahi mili: Firestore Rules check karein',
@@ -31,6 +33,8 @@ const Cloud = (() => {
   const col = () => F.collection(db, 'users', auth.currentUser.uid, 'cards');
   const settingsDoc = () => F.doc(db, 'users', auth.currentUser.uid, 'meta', 'settings');
   return {
+    sdk: () => ({ A, F, auth, db }),
+    wait,
     ready: false,
     message: e => MESSAGES[e && e.code] || (e && e.message) || 'Kuch galat hua',
     async init(onUser) {

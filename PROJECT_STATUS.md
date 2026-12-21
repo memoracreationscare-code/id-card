@@ -1,31 +1,30 @@
 # Project status (21 Dec 2026)
 
 ## Current phase
-Editor upgrade done. Next: confirm cloud save on the live Firebase project.
+Features added. Next: publish new rules in Firebase and test on the live project.
 
 ## Completed
-- 10 templates, front and back, live preview
-- Every text field, photo and logo moves and resizes on its own
-- Custom text, image and box; rotate, opacity, colour, size, layers, lock, duplicate, delete
-- Undo/redo, keyboard shortcuts, centre guides, autosave with status
-- PDF (CR80), A4 sheet, PNG/JPG at 600 DPI with print size stored in the file
-- Excel/CSV bulk with column mapping, photos, PDF and ZIP
-- Email signup, login, password reset, per-user Firestore save
+- 26 templates with search, category filter and sort
+- Editor: separate movable elements, custom text/image/box, rotate, layers, lock, zoom, undo/redo, autosave, field renaming
+- PDF (CR80), A4 sheet, PNG/JPG at 600 DPI
+- Excel/CSV bulk with row validation (bad rows skipped)
+- Email and Google login, verification email, password reset, data export, account deletion
+- Opt-in QR verification page with revoke and expiry
+- Admin panel: counts, block users, add/edit/delete own templates, announcement, contact email, display prices
+- Features, Pricing, About, Contact, Help, FAQ, Privacy, Terms pages
 
 ## Tested
-Headless Chromium: editor, export dimensions, bulk, local save, mobile width.
-Login and cloud save: tested against a stand-in for the Firebase SDK only.
+Headless Chromium with a stand-in for the Firebase SDK.
 
 ## Not tested
-Real Firebase project, real printer, real phones, other browsers.
+Real Firebase project, `firestore.rules`, real Google popup and emails, printer, phones, other browsers.
 
-## Pending
-- Admin panel, pricing/payments, Google login, email verification, account deletion
-- Public verification page for QR, Privacy Policy and Terms
-- Group/ungroup, zoom, custom card sizes, renaming fields
-- More templates and template search; bulk row validation and background processing
+## Not built
+- Payments and plan limits (needs a payment provider)
+- Server functions and rate limiting (needs Firebase Blaze plan)
+- Group/ungroup, CR79 and custom card sizes, background worker for bulk, testimonials
 
 ## Known issues
-- Bulk cards are saved only with the "My Cards mein save" button
-- Bulk generation runs on the main thread; large batches can make the page slow
-- Download history stays in the browser
+- Admin counts are reported by each user's browser, so they can be inaccurate
+- Blocking stops a user's new writes; their login and existing public records remain
+- Privacy Policy and Terms are plain drafts, not reviewed by a lawyer

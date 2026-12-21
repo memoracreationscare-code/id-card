@@ -30,12 +30,12 @@ function newCard(tid = 'school') {
   const t = tpl(tid);
   return { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), template: t.id,
     data: {}, images: {}, enabled: Object.fromEntries(FIELDS.map(f => [f[0], true])),
-    style: { primary: t.primary, accent: t.accent, bg: t.bg, font: t.font, textScale: 1, orientation: t.orientation, title: t.title, terms: 'This card is the property of the organization. If found, please return it to the address of the issuing organization.' },
+    style: { deco: t.style, primary: t.primary, accent: t.accent, bg: t.bg, font: t.font, textScale: 1, orientation: t.orientation, title: t.title, terms: 'This card is the property of the organization. If found, please return it to the address of the issuing organization.' },
     layout: { front: {}, back: {} }, props: { front: {}, back: {} }, extras: [] };
 }
 
 function defaults(card, side) {
-  const [W, H] = size(card), p = W < H, st = tpl(card.template).style;
+  const [W, H] = size(card), p = W < H, st = card.style.deco || tpl(card.template).style;
   if (side === 'front') {
     if (p) return { logo:[34,34,108,108], org:[158,40,450,68], title:[158,108,450,38], photo:[204,188,230,278], name:[30,482,578,58], designation:[30,540,578,36], fields:[62,590,514,270], barcode:[40,875,330,92], signature:[410,868,190,104] };
     const x = st === 'side' ? 90 : 0;
@@ -99,7 +99,7 @@ function wrap(g, text, w) {
 }
 
 function decorate(g, card, side, W, H) {
-  const { primary: P, accent: A, bg } = card.style, st = tpl(card.template).style, p = W < H;
+  const { primary: P, accent: A, bg } = card.style, st = card.style.deco || tpl(card.template).style, p = W < H;
   const hh = p ? 160 : 138;
   const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); };
@@ -121,6 +121,7 @@ function decorate(g, card, side, W, H) {
 const isDark = hex => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128; };
 
 function verifyText(card, settings) {
+  if (card.vid) return SITE_URL + '?v=' + card.vid;
   const id = card.data.idno || card.id; const base = (settings.verifyUrl || '').trim();
   return base ? base + (base.includes('?') ? '&' : '?') + 'id=' + encodeURIComponent(id) : 'ID:' + id;
 }
@@ -173,7 +174,7 @@ async function render(canvas, card, side, scale, settings) {
       const f = r.field, fs = r.fs * (r.size || 1), lw = Math.min(r.lw * (r.size || 1), r.w * .5);
       g.font = `500 ${fs}px "${F}", sans-serif`;
       const lines = wrap(g, fieldText(card, f), r.w - lw).slice(0, Math.max(1, Math.round(r.h / (fs * 1.22))));
-      fit(g, SHORT[f] + ':', r.x, r.y + fs * .6, lw - 8, fs, F, 700, tone(nameColor), 'left');
+      fit(g, (card.style.labels?.[f] || SHORT[f]) + ':', r.x, r.y + fs * .6, lw - 8, fs, F, 700, tone(nameColor), 'left');
       g.font = `500 ${fs}px "${F}", sans-serif`; g.fillStyle = tone(ink); g.textAlign = 'left';
       lines.forEach((ln, n) => g.fillText(ln, r.x + lw, r.y + fs * .6 + n * fs * 1.22));
     }

@@ -14,3 +14,5 @@ GitHub Pages serves `index.html` from the `main` branch.
 1. Authentication: enable Email/Password.
 2. Firestore: create the database, then publish `firestore.rules` in the Rules tab.
 3. Web config is in `src/cloud.js` (public by design; the rules protect the data). Never commit service account keys.
+5. Google login: enable the Google provider in Authentication.
+6. Admin: in Firestore create collection `admins`, document id = your User UID (Authentication > Users), with any field.

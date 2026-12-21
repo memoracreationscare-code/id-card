@@ -1,8 +1,38 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    // Admins are added by hand in the Firebase console: collection "admins", document id = user UID
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function mine(uid) { return signedIn() && request.auth.uid == uid; }
+    function allowed() { return !exists(/databases/$(database)/documents/blocked/$(request.auth.uid)); }
+
+    match /admins/{uid} { allow get: if mine(uid); allow write: if false; }
+    match /blocked/{uid} { allow read, write: if isAdmin(); }
+    match /site/public { allow get: if true; allow write: if isAdmin(); }
+
+    match /users/{uid} {
+      allow get: if mine(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if mine(uid) && allowed();
+      allow delete: if mine(uid);
+    }
+    // Card contents are private: not even admins read them through the app
+    match /users/{uid}/{sub}/{id} {
+      allow read, delete: if mine(uid);
+      allow create, update: if mine(uid) && allowed();
+    }
+
+    match /verify/{vid} {
+      allow get: if true;
+      allow list: if signedIn() && resource.data.owner == request.auth.uid;
+      allow create: if signedIn() && allowed() && request.resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner','status','name','org','designation','idno','expiry','type','updatedAt'])
+        && request.resource.data.status in ['active','revoked'];
+      allow update: if mine(resource.data.owner) && allowed() && request.resource.data.owner == resource.data.owner
+        && request.resource.data.keys().hasOnly(['owner','status','name','org','designation','idno','expiry','type','updatedAt'])
+        && request.resource.data.status in ['active','revoked'];
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
     }
   }
 }
