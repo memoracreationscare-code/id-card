@@ -279,7 +279,18 @@ function medDefaults(p, side) {
     : { title:[40,186,230,40], photo:[40,240,230,276], name:[300,184,670,56], designation:[300,242,670,34], fields:[300,288,670,230], barcode:[300,532,380,82], signature:[790,524,180,94] });
   return Object.assign(header, p ? { fields:[50,256,538,360], qr:[199,632,240,240], terms:[50,884,538,96] } : { fields:[46,190,610,320], qr:[716,215,250,250], terms:[46,524,919,84] });
 }
+/* single-sided designs: everything on the front */
+const isSingle = card => /^one\d$/.test(card.style.deco || tpl(card.template).style);
+const sidesOf = card => isSingle(card) ? ['front'] : ['front', 'back'];
+const SINGLE = ['idno','department','father','dob','blood','phone','emergency','expiry','address'];
+function singleDefaults(p) {
+  return p ? { logo:[26,32,104,104], org:[142,30,472,62], orgaddress:[142,96,472,46], orgphone:[142,148,472,30], title:[139,210,360,38],
+      photo:[229,256,180,212], name:[30,478,578,46], designation:[30,524,578,28], fields:[52,558,540,288], qr:[26,852,138,138], barcode:[180,896,262,74], signature:[458,890,156,90] }
+    : { logo:[28,26,108,108], org:[150,18,832,58], orgaddress:[150,76,832,38], orgphone:[150,116,832,30], photo:[38,188,220,262], title:[38,464,220,36],
+      qr:[90,504,116,116], name:[290,182,690,54], designation:[290,236,690,32], fields:[290,276,694,250], barcode:[290,540,360,76], signature:[802,534,178,86] };
+}
 function defaults(card, side) {
+  if (isSingle(card)) { const [w, h] = size(card); return singleDefaults(w < h); }
   const [W, H] = size(card), p = W < H, st = card.style.deco || tpl(card.template).style;
   if (isMed(card)) return medDefaults(p, side);
   if (side === 'front') {
@@ -305,7 +316,7 @@ function boxes(card, side) {
     if (['logo','photo','name','designation','barcode','signature','qr'].includes(k) && !card.enabled[k]) continue;
     if (k !== 'fields') { add(k, d[k]); continue; }
     const [fx, fy, fw, fh] = card.layout[side].fields || d.fields;
-    const list = (side === 'front' ? FRONT : BACK).filter(f => card.enabled[f] && card.data[f]), k2 = card.style.textScale, F = card.style.font;
+    const list = (isSingle(card) ? SINGLE : side === 'front' ? FRONT : BACK).filter(f => card.enabled[f] && card.data[f]), k2 = card.style.textScale, F = card.style.font;
     const lw = Math.min(fw * .34, 190 * Math.max(1, k2));
     let fs = (side === 'front' ? 27 : 28) * k2, lines;
     for (;; fs -= 1) {
@@ -351,6 +362,18 @@ function decorate(g, card, side, W, H) {
   const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); };
   rect(bg, 0, 0, W, H);
+  if (/^one\d$/.test(st)) {
+    const top = p ? 196 : 160;
+    if (tpl(card.template).category === 'Medical') { g.save(); g.globalAlpha = .05; rect(P, W * .5 - 45, H * .62 - 130, 90, 260); rect(P, W * .5 - 130, H * .62 - 45, 260, 90); g.restore(); }
+    if (st === 'one1') { rect(P, 0, 0, W, top); rect(A, 0, top, W, 8); rect(P, 0, H - 14, W, 14); g.save(); g.globalAlpha = .12; g.fillStyle = '#fff'; g.beginPath(); g.arc(W - 20, 0, top * .75, 0, 7); g.fill(); g.restore(); }
+    else if (st === 'one2') {
+      const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, P); gr.addColorStop(1, A);
+      g.fillStyle = A; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, top - 6); g.quadraticCurveTo(W / 2, top + 34, 0, top - 6); g.fill();
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, top - 16); g.quadraticCurveTo(W / 2, top + 22, 0, top - 16); g.fill();
+      poly(P, [[W, H], [W, H - 18], [W * .55, H]]); poly(A, [[0, H], [0, H - 14], [W * .4, H]]);
+    } else { rect(P, 0, 0, W, 14); rect(P, 0, top - 5, W * .68, 5); rect(A, W * .68, top - 5, W * .32, 5); rect(P, 0, top, 10, H - top); rect(P, 0, H - 12, W, 12); }
+    return;
+  }
   if (/^med\d$/.test(st)) {
     const top = p ? 222 : 170, cross = (x, y, u, c, alpha) => { g.save(); g.globalAlpha = alpha; rect(c, x - u / 2, y - u * 1.5, u, u * 3); rect(c, x - u * 1.5, y - u / 2, u * 3, u); g.restore(); };
     cross(W / 2, H * .64, p ? 100 : 80, P, .05);
@@ -394,7 +417,7 @@ async function render(canvas, card, side, scale, settings) {
   const b = boxes(card, side), d = card.data;
   const ink = isDark(s.bg) ? '#f8fafc' : '#111827', muted = isDark(s.bg) ? '#cbd5e1' : '#4b5563';
   const med = isMed(card), deco = s.deco || tpl(card.template).style;
-  const head = med && deco === 'med3' ? (isDark(s.bg) ? '#f8fafc' : s.primary) : isDark(s.primary) ? '#ffffff' : '#111827';
+  const single = isSingle(card), head = (med && deco === 'med3') || deco === 'one3' ? (isDark(s.bg) ? '#f8fafc' : s.primary) : isDark(s.primary) ? '#ffffff' : '#111827';
   const nameColor = isDark(s.bg) === isDark(s.primary) ? ink : s.primary;
   const contain = (img, r) => { const q = Math.min(r.w / img.width, r.h / img.height), w = img.width * q, h = img.height * q; g.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h); };
   const hold = (r, text) => { g.fillStyle = '#e5e7eb'; g.fillRect(r.x, r.y, r.w, r.h); fit(g, text, r.x + 4, r.y + r.h / 2, r.w - 8, 24, F, 600, '#6b7280'); };
@@ -427,7 +450,7 @@ async function render(canvas, card, side, scale, settings) {
       lines.forEach((l, i) => g.fillText(l, r.x + r.w / 2, r.y + r.h / 2 + (i - (lines.length - 1) / 2) * fs * 1.2));
     }
     else if (key === 'orgphone') fit(g, 'Mob: ' + d.orgphone, r.x, r.y + r.h / 2, r.w, r.h * .74 * k, F, 800, tone(head));
-    else if (key === 'title' && med) { g.fillStyle = s.accent; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, r.h / 2); g.fill(); fit(g, s.title, r.x + 12, r.y + r.h / 2, r.w - 24, r.h * .58 * k, F, 800, r.color || (isDark(s.accent) ? '#ffffff' : '#111827')); }
+    else if (key === 'title' && (med || single)) { g.fillStyle = s.accent; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, r.h / 2); g.fill(); fit(g, s.title, r.x + 12, r.y + r.h / 2, r.w - 24, r.h * .58 * k, F, 800, r.color || (isDark(s.accent) ? '#ffffff' : '#111827')); }
     else if (key === 'org') fit(g, (d.org || (med ? 'Hospital Name' : 'Organization Name')).toUpperCase(), r.x, r.y + r.h / 2, r.w, r.h * .66 * k, F, 800, tone(head));
     else if (key === 'title') fit(g, s.title, r.x, r.y + r.h / 2, r.w, r.h * .7 * k, F, 600, tone(head));
     else if (key === 'logo') { if (logo) contain(logo, r); else { g.fillStyle = '#fff'; g.beginPath(); g.arc(r.x + r.w/2, r.y + r.h/2, Math.min(r.w, r.h)/2, 0, 7); g.fill(); fit(g, 'LOGO', r.x, r.y + r.h/2, r.w, r.h*.22, F, 700, '#9ca3af'); } }
@@ -599,7 +622,9 @@ TEMPLATES.forEach(t => t.category = CATEGORY[t.id]);
  ['hosp5','Nurse ID Card','NURSING STAFF','med3','portrait','#be185d','#7c3aed'],
  ['hosp6','Hospital ID - Landscape','HOSPITAL STAFF','med1','landscape','#065f46','#b91c1c']
 ].forEach(([id,name,title,style,orientation,primary,accent]) => TEMPLATES.push({ id,name,category:'Medical',title,style,orientation,primary,accent,bg:'#ffffff',font:'Segoe UI' }));
-const BUILTIN_COUNT = TEMPLATES.length, STYLES = ['arc','band','wave','side','diagonal','split','frame','stripes','cross','dots','med1','med2','med3'];
+/* a single-sided version of every model */
+TEMPLATES.slice().forEach((t, i) => TEMPLATES.push({ ...t, id: t.id + '-one', name: t.name + ' (One Side)', style: 'one' + (i % 3 + 1), bg: '#ffffff' }));
+const BUILTIN_COUNT = TEMPLATES.length, STYLES = ['one1','one2','one3','arc','band','wave','side','diagonal','split','frame','stripes','cross','dots','med1','med2','med3'];
 
 /* templates added by the admin (values are checked before use) */
 function applyAdminTemplates(list) {
@@ -838,7 +863,7 @@ const sampleArt = () => ART || (ART = {
     g.fillStyle = '#475569'; g.beginPath(); g.arc(115, 112, 52, 0, 7); g.fill(); g.beginPath(); g.ellipse(115, 278, 98, 96, 0, Math.PI, 0); g.fill(); }),
   logo: art(120, 120, g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(60, 60, 58, 0, 7); g.fill(); g.fillStyle = '#f59e0b'; g.beginPath(); g.arc(60, 70, 24, Math.PI, 0); g.fill();
     g.strokeStyle = '#1e3a8a'; g.lineWidth = 6; g.beginPath(); g.moveTo(22, 72); g.lineTo(98, 72); g.moveTo(34, 86); g.lineTo(86, 86); g.stroke(); }) });
-const sample = tid => { const c = newCard(tid); c.images = { ...sampleArt() }; c.data = { org: 'Sunrise Institute', name: 'Aarav Sharma', designation: 'Class X - A', idno: 'ID-2026-10234', department: 'Science', dob: '2010-04-12', blood: 'B+', phone: '98765 43210', expiry: '2027-03-31', father: 'R. Sharma', address: '12 Park Road, Sample City' }; if (/^hosp\d$/.test(tid)) Object.assign(c.data, { org: 'City Care Hospital', orgaddress: '24 Station Road, Sample City - 110001', orgphone: '98765 00000', name: tid === 'hosp5' ? 'Anita Thomas' : 'Dr. Priya Verma', designation: tid === 'hosp5' ? 'Staff Nurse' : 'Senior Physician', department: 'General Medicine', idno: 'CCH-1042' }); return c; };
+const sample = tid => { const c = newCard(tid); c.images = { ...sampleArt() }; c.data = { org: 'Sunrise Institute', name: 'Aarav Sharma', designation: 'Class X - A', idno: 'ID-2026-10234', department: 'Science', dob: '2010-04-12', blood: 'B+', phone: '98765 43210', expiry: '2027-03-31', father: 'R. Sharma', address: '12 Park Road, Sample City' }; if (/^hosp\d/.test(tid)) Object.assign(c.data, { org: 'City Care Hospital', orgaddress: '24 Station Road, Sample City - 110001', orgphone: '98765 00000', name: tid.startsWith('hosp5') ? 'Anita Thomas' : 'Dr. Priya Verma', designation: tid.startsWith('hosp5') ? 'Staff Nurse' : 'Senior Physician', department: 'General Medicine', idno: 'CCH-1042' }); return c; };
 
 /* ---------- downloads ---------- */
 async function save(blob, name) {
@@ -868,13 +893,13 @@ async function makePdf(list, sheet, progress) {
   const add = async (c, s) => pdf.embedPng(await (await blobOf(await sideImg(c, s), 'image/png')).arrayBuffer());
   const mm = c => c.style.orientation === 'portrait' ? [53.98 * PT, 85.6 * PT] : [85.6 * PT, 53.98 * PT];
   if (!sheet) {
-    for (let i = 0; i < list.length; i++) { for (const s of ['front', 'back']) { const [w, h] = mm(list[i]); pdf.addPage([w, h]).drawImage(await add(list[i], s), { x: 0, y: 0, width: w, height: h }); } progress?.(i + 1); await new Promise(r => setTimeout(r)); }
+    for (let i = 0; i < list.length; i++) { for (const s of sidesOf(list[i])) { const [w, h] = mm(list[i]); pdf.addPage([w, h]).drawImage(await add(list[i], s), { x: 0, y: 0, width: w, height: h }); } progress?.(i + 1); await new Promise(r => setTimeout(r)); }
   } else { // A4: fronts page then mirrored backs page, for duplex printing
     const AW = 210 * PT, AH = 297 * PT, [w, h] = mm(list[0]), gap = 4 * PT;
     const cols = Math.floor((AW - 2 * gap) / (w + gap)), rows = Math.floor((AH - 2 * gap) / (h + gap)), per = cols * rows;
     const x0 = (AW - cols * w - (cols - 1) * gap) / 2, y0 = (AH - rows * h - (rows - 1) * gap) / 2;
     for (let p = 0; p < list.length; p += per) {
-      for (const s of ['front', 'back']) {
+      for (const s of list.slice(p, p + per).some(c => !isSingle(c)) ? ['front', 'back'] : ['front']) {
         const page = pdf.addPage([AW, AH]);
         for (let i = 0; i < per && p + i < list.length; i++) {
           let col = i % cols; if (s === 'back') col = cols - 1 - col;
@@ -897,16 +922,16 @@ async function exportCard(c, type) {
   if (type === 'pdf' || type === 'a4') await save(await makePdf([c], type === 'a4'), fileName(c) + '.pdf');
   else {
     const zip = new JSZip(), mime = type === 'png' ? 'image/png' : 'image/jpeg';
-    for (const s of ['front', 'back']) zip.file(`${fileName(c)}-${s}.${type}`, await blobOf(await sideImg(c, s), mime));
+    for (const s of sidesOf(c)) zip.file(`${fileName(c)}-${s}.${type}`, await blobOf(await sideImg(c, s), mime));
     if (window.claude) await save(await zip.generateAsync({ type: 'blob' }), fileName(c) + '-' + type + '.zip');
-    else { const s = side; await save(await blobOf(await sideImg(c, s), mime), `${fileName(c)}-${s}.${type}`); }
+    else { const s = isSingle(c) ? 'front' : side; await save(await blobOf(await sideImg(c, s), mime), `${fileName(c)}-${s}.${type}`); }
   }
   await log(type.toUpperCase() + ' - ' + c.data.name, 1); toast('Download shuru ho gaya');
 }
 async function printCard(c) {
   if (window.claude) return toast('Online preview mein print band hai: PDF download karke print karein', true);
   const area = $('#printArea'); area.innerHTML = '';
-  for (const s of ['front', 'back']) { const i = new Image(); i.src = (await sideImg(c, s)).toDataURL(); i.style.width = c.style.orientation === 'portrait' ? '53.98mm' : '85.6mm'; area.append(i); await i.decode(); }
+  for (const s of sidesOf(c)) { const i = new Image(); i.src = (await sideImg(c, s)).toDataURL(); i.style.width = c.style.orientation === 'portrait' ? '53.98mm' : '85.6mm'; area.append(i); await i.decode(); }
   window.print();
 }
 
@@ -945,7 +970,7 @@ function go(v) {
 function thumbs(el, list) { list.forEach(c => { const cv = el.querySelector(`canvas[data-t="${c.id}"]`); if (cv) render(cv, c, 'front', .5, settings); }); }
 function templateGrid(el, only = TEMPLATES) {
   const list = only.map(t => sample(t.id));
-  el.insertAdjacentHTML('beforeend', `<div class="grid">${list.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${esc(tpl(c.template).name)}</b><div class="hint">${tpl(c.template).category} · ${c.style.orientation}</div></button>`).join('')}</div>`);
+  el.insertAdjacentHTML('beforeend', `<div class="grid">${list.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${esc(tpl(c.template).name)}</b><div class="hint">${tpl(c.template).category} · ${c.style.orientation} · ${isSingle(c) ? 'one side' : 'front + back'}</div></button>`).join('')}</div>`);
   thumbs(el, list);
 }
 const head = (title, sub, extra = '') => `<div class="head"><div class="title"><span class="badge">${icon(view === 'edit' ? 'new' : PATHS[view] ? view : 'shield')}</span><div><h1>${title}</h1><p class="sub">${sub}</p></div></div>${extra}</div>`;
@@ -970,15 +995,15 @@ const VIEWS = {
   },
   templates(m) {
     const cats = ['All', ...new Set(TEMPLATES.map(t => t.category))];
-    m.innerHTML = head('ID Card Templates', `${TEMPLATES.length} designs. Kisi par click karke editor kholein.`) + `<div class="panel row"><input class="search" id="tq" placeholder="Template dhoondein" aria-label="Template dhoondein" style="width:240px"><select id="tc" style="width:170px">${cats.map(c => `<option>${c}</option>`).join('')}</select><select id="ts" style="width:170px"><option value="">Popular pehle</option><option value="az">Naam A-Z</option></select></div><div id="tg"></div>`;
+    m.innerHTML = head('ID Card Templates', `${TEMPLATES.length} designs. Kisi par click karke editor kholein.`) + `<div class="panel row"><input class="search" id="tq" placeholder="Template dhoondein" aria-label="Template dhoondein" style="width:240px"><select id="tc" style="width:170px">${cats.map(c => `<option>${c}</option>`).join('')}</select><select id="tsd" style="width:170px" aria-label="Side"><option value="">One side aur dono</option><option value="1">One side</option><option value="2">Front + Back</option></select><select id="ts" style="width:170px"><option value="">Popular pehle</option><option value="az">Naam A-Z</option></select></div><div id="tg"></div>`;
     const show = () => {
       const q = $('#tq').value.trim().toLowerCase(), c = $('#tc').value;
-      const list = TEMPLATES.filter(t => (c === 'All' || t.category === c) && t.name.toLowerCase().includes(q));
+      const list = TEMPLATES.filter(t => (c === 'All' || t.category === c) && t.name.toLowerCase().includes(q) && (!$('#tsd').value || /^one\d$/.test(t.style) === ($('#tsd').value === '1')));
       if ($('#ts').value) list.sort((a, b) => a.name.localeCompare(b.name));
       $('#tg').innerHTML = list.length ? '' : '<div class="panel">Koi template nahi mila.</div>';
       if (list.length) templateGrid($('#tg'), list);
     };
-    $('#tq').oninput = $('#tc').onchange = $('#ts').onchange = show; show();
+    $('#tq').oninput = $('#tc').onchange = $('#ts').onchange = $('#tsd').onchange = show; show();
   },
   mine(m) {
     m.innerHTML = head('My ID Cards', user ? 'Aapke account mein online save cards.' : 'Ye cards sirf is browser mein hain. Online save ke liye login karein.', `<div class="row"><input class="search" id="q" placeholder="Naam ya ID number se dhoondein" aria-label="Cards dhoondein"><button class="btn p" data-go="new">+ Naya card</button></div>`) + '<div id="list"></div>';
@@ -1049,6 +1074,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function editor(m) {
   const c = cur;
   c.props ||= { front: {}, back: {} }; c.extras ||= [];
+  if (isSingle(c)) side = 'front';
   if (stackFor !== c) { stackFor = c; undoStack = [snapshot(c)]; redoStack = []; saveState = cards.some(x => x.id === c.id) ? 'Saved ✓' : 'Full Name likhte hi autosave chalu hoga'; }
   const input = ([k, label, type, opts]) => {
     let inner = '';
@@ -1076,11 +1102,11 @@ function editor(m) {
   <div class="field"><label>Card title</label><input data-s="title" maxlength="30" value="${esc(s.title)}"></div><div class="field"><label>Back side note</label><textarea data-s="terms" maxlength="220" rows="3">${esc(s.terms)}</textarea></div></div></details></div>
   <div class="preview panel">
   <div class="tools"><button class="btn" id="undo" title="Ctrl+Z">↶ Undo</button><button class="btn" id="redo" title="Ctrl+Y">↷ Redo</button><button class="btn" id="addText">+ Text</button><label class="btn">+ Photo / Image<input type="file" id="addImage" accept="image/*" hidden></label><button class="btn" id="addBox">+ Box</button></div>
-  <div class="tools"><label class="hint">Zoom <input type="range" id="zoom" min="50" max="200" step="10" value="100"></label></div><div class="tools"><button class="btn" data-side="front">Front</button><button class="btn" data-side="back">Back</button><button class="btn" id="unhide">Hataye items wapas</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div>
+  <div class="tools"><label class="hint">Zoom <input type="range" id="zoom" min="50" max="200" step="10" value="100"></label></div><div class="tools"><button class="btn" data-side="front">Front</button>${isSingle(c) ? '' : '<button class="btn" data-side="back">Back</button>'}<button class="btn" id="unhide">Hataye items wapas</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div>
   <div class="zoombox"><div class="stage" tabindex="0"><canvas id="cv"></canvas><div class="guide v" hidden></div><div class="guide h" hidden></div><div class="sel" hidden><i></i></div></div></div>
   <p class="hint">CR80 size 85.6 × 53.98 mm · export 600 DPI</p>
   <div class="actions"><button class="btn p" id="saveC">Save card</button><button class="btn" id="vbtn">${c.verifyStatus === 'active' ? 'QR verification revoke karein' : 'QR verification chalu karein'}</button></div><div class="status" id="status" role="status">${saveState}</div>
-  <div class="actions"><button class="btn" data-x="pdf" title="2 pages: front aur back, exact card size">PDF</button><button class="btn" data-x="a4" title="A4 sheet par print karne ke liye">A4 PDF</button><button class="btn" data-x="png" title="Jo side khuli hai">PNG</button><button class="btn" data-x="jpg" title="Jo side khuli hai">JPG</button><button class="btn" id="print">Print</button></div>
+  <div class="actions"><button class="btn" data-x="pdf" title="Exact card size">PDF</button><button class="btn" data-x="a4" title="A4 sheet par print karne ke liye">A4 PDF</button><button class="btn" data-x="png" title="Jo side khuli hai">PNG</button><button class="btn" data-x="jpg" title="Jo side khuli hai">JPG</button><button class="btn" id="print">Print</button></div>
   <div class="props" id="props"></div></div></div>`;
   const cv = $('#cv'), stage = $('.stage'), sel = $('.sel');
   const item = () => boxes(c, side)[selected];
@@ -1340,7 +1366,7 @@ function bulkView(m) {
       else {
         if (kind === 'zip') {
           const zip = new JSZip();
-          for (let i = 0; i < list.length; i++) { const nm = String(i + 1).padStart(3, '0') + '-' + fileName(list[i]); for (const s of ['front','back']) zip.file(`${nm}-${s}.png`, await blobOf(await sideImg(list[i], s), 'image/png')); step(i + 1); await breathe(); }
+          for (let i = 0; i < list.length; i++) { const nm = String(i + 1).padStart(3, '0') + '-' + fileName(list[i]); for (const s of sidesOf(list[i])) zip.file(`${nm}-${s}.png`, await blobOf(await sideImg(list[i], s), 'image/png')); step(i + 1); await breathe(); }
           await save(await zip.generateAsync({ type: 'blob' }), 'id-cards.zip');
         } else await save(await makePdf(list, kind === 'a4', step), 'id-cards.pdf');
         await log('Bulk ' + kind.toUpperCase(), list.length); toast('Download shuru ho gaya');

@@ -44,7 +44,18 @@ function medDefaults(p, side) {
     : { title:[40,186,230,40], photo:[40,240,230,276], name:[300,184,670,56], designation:[300,242,670,34], fields:[300,288,670,230], barcode:[300,532,380,82], signature:[790,524,180,94] });
   return Object.assign(header, p ? { fields:[50,256,538,360], qr:[199,632,240,240], terms:[50,884,538,96] } : { fields:[46,190,610,320], qr:[716,215,250,250], terms:[46,524,919,84] });
 }
+/* single-sided designs: everything on the front */
+const isSingle = card => /^one\d$/.test(card.style.deco || tpl(card.template).style);
+const sidesOf = card => isSingle(card) ? ['front'] : ['front', 'back'];
+const SINGLE = ['idno','department','father','dob','blood','phone','emergency','expiry','address'];
+function singleDefaults(p) {
+  return p ? { logo:[26,32,104,104], org:[142,30,472,62], orgaddress:[142,96,472,46], orgphone:[142,148,472,30], title:[139,210,360,38],
+      photo:[229,256,180,212], name:[30,478,578,46], designation:[30,524,578,28], fields:[52,558,540,288], qr:[26,852,138,138], barcode:[180,896,262,74], signature:[458,890,156,90] }
+    : { logo:[28,26,108,108], org:[150,18,832,58], orgaddress:[150,76,832,38], orgphone:[150,116,832,30], photo:[38,188,220,262], title:[38,464,220,36],
+      qr:[90,504,116,116], name:[290,182,690,54], designation:[290,236,690,32], fields:[290,276,694,250], barcode:[290,540,360,76], signature:[802,534,178,86] };
+}
 function defaults(card, side) {
+  if (isSingle(card)) { const [w, h] = size(card); return singleDefaults(w < h); }
   const [W, H] = size(card), p = W < H, st = card.style.deco || tpl(card.template).style;
   if (isMed(card)) return medDefaults(p, side);
   if (side === 'front') {
@@ -70,7 +81,7 @@ function boxes(card, side) {
     if (['logo','photo','name','designation','barcode','signature','qr'].includes(k) && !card.enabled[k]) continue;
     if (k !== 'fields') { add(k, d[k]); continue; }
     const [fx, fy, fw, fh] = card.layout[side].fields || d.fields;
-    const list = (side === 'front' ? FRONT : BACK).filter(f => card.enabled[f] && card.data[f]), k2 = card.style.textScale, F = card.style.font;
+    const list = (isSingle(card) ? SINGLE : side === 'front' ? FRONT : BACK).filter(f => card.enabled[f] && card.data[f]), k2 = card.style.textScale, F = card.style.font;
     const lw = Math.min(fw * .34, 190 * Math.max(1, k2));
     let fs = (side === 'front' ? 27 : 28) * k2, lines;
     for (;; fs -= 1) {
@@ -116,6 +127,18 @@ function decorate(g, card, side, W, H) {
   const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); };
   rect(bg, 0, 0, W, H);
+  if (/^one\d$/.test(st)) {
+    const top = p ? 196 : 160;
+    if (tpl(card.template).category === 'Medical') { g.save(); g.globalAlpha = .05; rect(P, W * .5 - 45, H * .62 - 130, 90, 260); rect(P, W * .5 - 130, H * .62 - 45, 260, 90); g.restore(); }
+    if (st === 'one1') { rect(P, 0, 0, W, top); rect(A, 0, top, W, 8); rect(P, 0, H - 14, W, 14); g.save(); g.globalAlpha = .12; g.fillStyle = '#fff'; g.beginPath(); g.arc(W - 20, 0, top * .75, 0, 7); g.fill(); g.restore(); }
+    else if (st === 'one2') {
+      const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, P); gr.addColorStop(1, A);
+      g.fillStyle = A; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, top - 6); g.quadraticCurveTo(W / 2, top + 34, 0, top - 6); g.fill();
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, top - 16); g.quadraticCurveTo(W / 2, top + 22, 0, top - 16); g.fill();
+      poly(P, [[W, H], [W, H - 18], [W * .55, H]]); poly(A, [[0, H], [0, H - 14], [W * .4, H]]);
+    } else { rect(P, 0, 0, W, 14); rect(P, 0, top - 5, W * .68, 5); rect(A, W * .68, top - 5, W * .32, 5); rect(P, 0, top, 10, H - top); rect(P, 0, H - 12, W, 12); }
+    return;
+  }
   if (/^med\d$/.test(st)) {
     const top = p ? 222 : 170, cross = (x, y, u, c, alpha) => { g.save(); g.globalAlpha = alpha; rect(c, x - u / 2, y - u * 1.5, u, u * 3); rect(c, x - u * 1.5, y - u / 2, u * 3, u); g.restore(); };
     cross(W / 2, H * .64, p ? 100 : 80, P, .05);
@@ -159,7 +182,7 @@ async function render(canvas, card, side, scale, settings) {
   const b = boxes(card, side), d = card.data;
   const ink = isDark(s.bg) ? '#f8fafc' : '#111827', muted = isDark(s.bg) ? '#cbd5e1' : '#4b5563';
   const med = isMed(card), deco = s.deco || tpl(card.template).style;
-  const head = med && deco === 'med3' ? (isDark(s.bg) ? '#f8fafc' : s.primary) : isDark(s.primary) ? '#ffffff' : '#111827';
+  const single = isSingle(card), head = (med && deco === 'med3') || deco === 'one3' ? (isDark(s.bg) ? '#f8fafc' : s.primary) : isDark(s.primary) ? '#ffffff' : '#111827';
   const nameColor = isDark(s.bg) === isDark(s.primary) ? ink : s.primary;
   const contain = (img, r) => { const q = Math.min(r.w / img.width, r.h / img.height), w = img.width * q, h = img.height * q; g.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h); };
   const hold = (r, text) => { g.fillStyle = '#e5e7eb'; g.fillRect(r.x, r.y, r.w, r.h); fit(g, text, r.x + 4, r.y + r.h / 2, r.w - 8, 24, F, 600, '#6b7280'); };
@@ -192,7 +215,7 @@ async function render(canvas, card, side, scale, settings) {
       lines.forEach((l, i) => g.fillText(l, r.x + r.w / 2, r.y + r.h / 2 + (i - (lines.length - 1) / 2) * fs * 1.2));
     }
     else if (key === 'orgphone') fit(g, 'Mob: ' + d.orgphone, r.x, r.y + r.h / 2, r.w, r.h * .74 * k, F, 800, tone(head));
-    else if (key === 'title' && med) { g.fillStyle = s.accent; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, r.h / 2); g.fill(); fit(g, s.title, r.x + 12, r.y + r.h / 2, r.w - 24, r.h * .58 * k, F, 800, r.color || (isDark(s.accent) ? '#ffffff' : '#111827')); }
+    else if (key === 'title' && (med || single)) { g.fillStyle = s.accent; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, r.h / 2); g.fill(); fit(g, s.title, r.x + 12, r.y + r.h / 2, r.w - 24, r.h * .58 * k, F, 800, r.color || (isDark(s.accent) ? '#ffffff' : '#111827')); }
     else if (key === 'org') fit(g, (d.org || (med ? 'Hospital Name' : 'Organization Name')).toUpperCase(), r.x, r.y + r.h / 2, r.w, r.h * .66 * k, F, 800, tone(head));
     else if (key === 'title') fit(g, s.title, r.x, r.y + r.h / 2, r.w, r.h * .7 * k, F, 600, tone(head));
     else if (key === 'logo') { if (logo) contain(logo, r); else { g.fillStyle = '#fff'; g.beginPath(); g.arc(r.x + r.w/2, r.y + r.h/2, Math.min(r.w, r.h)/2, 0, 7); g.fill(); fit(g, 'LOGO', r.x, r.y + r.h/2, r.w, r.h*.22, F, 700, '#9ca3af'); } }

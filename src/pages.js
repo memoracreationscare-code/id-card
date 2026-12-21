@@ -29,7 +29,9 @@ TEMPLATES.forEach(t => t.category = CATEGORY[t.id]);
  ['hosp5','Nurse ID Card','NURSING STAFF','med3','portrait','#be185d','#7c3aed'],
  ['hosp6','Hospital ID - Landscape','HOSPITAL STAFF','med1','landscape','#065f46','#b91c1c']
 ].forEach(([id,name,title,style,orientation,primary,accent]) => TEMPLATES.push({ id,name,category:'Medical',title,style,orientation,primary,accent,bg:'#ffffff',font:'Segoe UI' }));
-const BUILTIN_COUNT = TEMPLATES.length, STYLES = ['arc','band','wave','side','diagonal','split','frame','stripes','cross','dots','med1','med2','med3'];
+/* a single-sided version of every model */
+TEMPLATES.slice().forEach((t, i) => TEMPLATES.push({ ...t, id: t.id + '-one', name: t.name + ' (One Side)', style: 'one' + (i % 3 + 1), bg: '#ffffff' }));
+const BUILTIN_COUNT = TEMPLATES.length, STYLES = ['one1','one2','one3','arc','band','wave','side','diagonal','split','frame','stripes','cross','dots','med1','med2','med3'];
 
 /* templates added by the admin (values are checked before use) */
 function applyAdminTemplates(list) {
