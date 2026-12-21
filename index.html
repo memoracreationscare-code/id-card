@@ -329,6 +329,63 @@ async function render(canvas, card, side, scale, settings) {
   canvas.width = cv.width; canvas.height = cv.height; canvas.getContext('2d').drawImage(cv, 0, 0);
   return canvas;
 }
+</script><script>/* Firebase login + Firestore sync. The SDK loads only when reachable; without it the app stays local. */
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyAWbE4Oa5ATn9NJfk5xw3NI7TQA86M7vNI',
+  authDomain: 'id-card-studio-bcaf1.firebaseapp.com',
+  projectId: 'id-card-studio-bcaf1',
+  storageBucket: 'id-card-studio-bcaf1.firebasestorage.app',
+  messagingSenderId: '341560759064',
+  appId: '1:341560759064:web:f32d602888d8eba720846d'
+};
+const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
+const Cloud = (() => {
+  let A, F, auth, db;
+  const wait = (p, ms = 20000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), ms))]);
+  const MESSAGES = {
+    'auth/email-already-in-use': 'Is email se account pehle se hai, Login karein',
+    'auth/invalid-credential': 'Email ya password galat hai',
+    'auth/wrong-password': 'Email ya password galat hai',
+    'auth/user-not-found': 'Email ya password galat hai',
+    'auth/invalid-email': 'Email sahi nahi hai',
+    'auth/weak-password': 'Password kam se kam 6 characters ka rakhein',
+    'auth/too-many-requests': 'Bahut koshish ho gayi, thodi der baad try karein',
+    'auth/network-request-failed': 'Internet check karein',
+    'auth/operation-not-allowed': 'Firebase mein Email/Password sign-in on nahi hai',
+    'auth/unauthorized-domain': 'Ye domain Firebase Authorized domains mein nahi hai',
+    'permission-denied': 'Permission nahi mili: Firestore Rules check karein',
+    'not-found': 'Firestore Database abhi bana nahi hai',
+    'unavailable': 'Server tak nahi pahunch paye, internet check karein',
+    'timeout': 'Server ne jawab nahi diya. Internet aur Firestore Database check karein',
+    'resource-exhausted': 'Aaj ka free quota khatam ho gaya'
+  };
+  const col = () => F.collection(db, 'users', auth.currentUser.uid, 'cards');
+  const settingsDoc = () => F.doc(db, 'users', auth.currentUser.uid, 'meta', 'settings');
+  return {
+    ready: false,
+    message: e => MESSAGES[e && e.code] || (e && e.message) || 'Kuch galat hua',
+    async init(onUser) {
+      try {
+        const [app, a, f] = await wait(Promise.all(['app', 'auth', 'firestore'].map(n => import(SDK + 'firebase-' + n + '.js'))));
+        A = a; F = f; const fb = app.initializeApp(FIREBASE_CONFIG); auth = A.getAuth(fb); db = F.getFirestore(fb);
+        this.ready = true; A.onAuthStateChanged(auth, onUser); return true;
+      } catch (e) { console.warn('Firebase load nahi hua', e); return false; }
+    },
+    signUp: (email, pass) => A.createUserWithEmailAndPassword(auth, email, pass),
+    logIn: (email, pass) => A.signInWithEmailAndPassword(auth, email, pass),
+    reset: email => A.sendPasswordResetEmail(auth, email),
+    logOut: () => A.signOut(auth),
+    async loadCards() {
+      const snap = await wait(F.getDocs(col())), out = [];
+      snap.forEach(d => { try { out.push({ at: d.data().updatedAt || 0, card: JSON.parse(d.data().json) }); } catch (e) { console.warn('Kharab card skip', d.id); } });
+      return out.sort((a, b) => b.at - a.at).map(x => x.card);
+    },
+    saveCard(card, json) { return wait(F.setDoc(F.doc(col(), card.id), { json, updatedAt: Date.now() })); },
+    removeCard: id => wait(F.deleteDoc(F.doc(col(), id))),
+    async loadSettings() { const d = await wait(F.getDoc(settingsDoc())); return d.exists() ? JSON.parse(d.data().json) : {}; },
+    saveSettings: obj => wait(F.setDoc(settingsDoc(), { json: JSON.stringify(obj), updatedAt: Date.now() }))
+  };
+})();
 </script><script>const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = '', 3500); }
@@ -340,6 +397,103 @@ const get = k => new Promise(res => { if (!idb) return res(mem[k]); const r = id
 const put = (k, v) => new Promise((res, rej) => { if (!idb) { mem[k] = v; return res(); } const tx = idb.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
 
 let cards = [], history_ = [], settings = { theme: 'light', verifyUrl: '', qrColor: '#000000', org: '', logo: '', signature: '' };
+let user = null, cloudState = 'loading';
+const SHARED = ['org', 'logo', 'signature', 'verifyUrl', 'qrColor'];
+const validCard = c => c && /^c[a-z0-9]+$/.test(c.id) && c.data && c.images && c.enabled && c.style && c.layout;
+const pick = o => Object.fromEntries(SHARED.filter(k => typeof o[k] === 'string').map(k => [k, o[k]]));
+const DEFAULTS = { theme: 'light', verifyUrl: '', qrColor: '#000000', org: '', logo: '', signature: '' };
+
+/* Images are shrunk before upload: one Firestore document can hold about 1 MB */
+async function shrink(src, max, type) {
+  const img = await loadImg(src); if (!img) return src;
+  const q = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.width * q); cv.height = Math.round(img.height * q); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL(type, .85);
+}
+async function slimImage(src, key) {
+  const photo = key === 'photo'; let max = photo ? 600 : 400, out = src;
+  while (out && out.length > 220000 && max >= 100) { out = await shrink(src, max, photo ? 'image/jpeg' : 'image/png'); max = Math.round(max * .75); }
+  return out;
+}
+async function cloudSave(card) {
+  const copy = JSON.parse(JSON.stringify(card));
+  for (const k of Object.keys(copy.images)) copy.images[k] = await slimImage(copy.images[k], k);
+  const json = JSON.stringify(copy);
+  if (new Blob([json]).size > 950000) throw new Error('Card bahut bada hai, chhoti photo ya logo lagayein');
+  await Cloud.saveCard(copy, json); return copy;
+}
+const fail = e => new Error(Cloud.message(e));
+/* One place for saving: account (Firestore) when logged in, this browser otherwise */
+async function saveCards(list, progress) {
+  if (!user) { const ids = new Set(list.map(c => c.id)); const next = [...list, ...cards.filter(c => !ids.has(c.id))]; await put('cards', next); cards = next; return; }
+  for (let i = 0; i < list.length; i++) {
+    let saved; try { saved = await cloudSave(list[i]); } catch (e) { throw new Error((list.length > 1 ? `${i} card save hue, baaki nahi: ` : "") + Cloud.message(e)); }
+    cards = [saved, ...cards.filter(c => c.id !== saved.id)]; progress?.(i + 1);
+  }
+}
+async function removeCard(id) {
+  if (user) await Cloud.removeCard(id).catch(e => { throw fail(e); });
+  const next = cards.filter(c => c.id !== id); if (!user) await put('cards', next); cards = next;
+}
+async function saveSettings() {
+  if (!user) return put('settings', settings);
+  await put('theme', settings.theme);
+  const shared = pick(settings); shared.logo = await slimImage(shared.logo, 'logo'); shared.signature = await slimImage(shared.signature, 'signature');
+  await Cloud.saveSettings(shared).catch(e => { throw fail(e); });
+}
+const historyKey = () => user ? 'history:' + user.uid : 'history';
+async function loadData() {
+  const local = (await get('settings')) || {}, theme = (await get('theme')) || local.theme || 'light';
+  history_ = (await get(historyKey())) || [];
+  if (!user) { cards = (await get('cards')) || []; settings = { ...DEFAULTS, ...local, theme }; }
+  else {
+    cards = []; settings = { ...DEFAULTS, theme };
+    try { cards = (await Cloud.loadCards()).filter(validCard); settings = { ...settings, ...pick(await Cloud.loadSettings()) }; }
+    catch (e) { console.error(e); toast(Cloud.message(e), true); }
+  }
+  document.documentElement.dataset.theme = settings.theme;
+}
+async function onUser(u) {
+  const changed = (u?.uid || null) !== (user?.uid || null);
+  user = u; cloudState = 'ready';
+  if (changed) { cur = null; bulk = null; selected = null; cards = []; history_ = []; $('main').innerHTML = '<p class="sub">Data load ho raha hai…</p>'; await loadData(); go(view === 'edit' ? 'home' : view); }
+  else if (view === 'account') go('account');
+}
+
+function accountView(m) {
+  if (cloudState !== 'ready') { m.innerHTML = `<h1>Account</h1><div class="panel">${cloudState === 'loading' ? 'Login service load ho rahi hai…' : 'Login abhi uplabdh nahi hai (internet ya preview ki wajah se). Cards is browser mein save honge.'}</div>`; return; }
+  if (!user) {
+    m.innerHTML = `<h1>Login / Signup</h1><p class="sub">Login karne par cards online save honge aur kisi bhi device par milenge.</p>
+    <form class="panel" id="auth" style="max-width:380px"><div class="field"><label>Email</label><input type="email" id="em" required autocomplete="email"></div>
+    <div class="field"><label>Password</label><input type="password" id="pw" minlength="6" autocomplete="current-password"></div>
+    <div class="row"><button class="btn p" value="in">Login</button><button class="btn" value="up">Naya account</button><button class="btn" value="reset">Password bhool gaye?</button></div></form>`;
+    $('#auth').onsubmit = e => {
+      e.preventDefault(); const kind = e.submitter?.value || 'in', email = $('#em').value.trim(), pass = $('#pw').value;
+      if (!email) return toast('Email likhein', true);
+      if (kind !== 'reset' && pass.length < 6) return toast('Password kam se kam 6 characters ka', true);
+      busy(e.submitter || $('#auth button'), async () => {
+        try {
+          if (kind === 'reset') { await Cloud.reset(email); toast('Agar account hai to reset link email par aa jayega (spam bhi dekhein)'); }
+          else { await (kind === 'up' ? Cloud.signUp : Cloud.logIn)(email, pass); toast(kind === 'up' ? 'Account ban gaya' : 'Login ho gaya'); }
+        } catch (x) { throw fail(x); }
+      });
+    };
+    return;
+  }
+  m.innerHTML = `<h1>Account</h1><div class="panel" style="max-width:520px"><p><b>${esc(user.email)}</b><br><span class="hint">${cards.length} cards account mein save hain.</span></p>
+  <div class="row"><button class="btn" id="move" hidden></button><button class="btn" id="reload">Dobara load karein</button><button class="btn d" id="out">Logout</button></div></div>`;
+  get('cards').then(local => {
+    const b = $('#move'); if (!b || !local?.length) return;
+    b.hidden = false; b.textContent = `Is browser ke ${local.length} cards account mein laayein`;
+    b.onclick = () => busy(b, async () => {
+      if (!await ask(`${local.length} cards ${user.email} ke account mein jayenge aur is browser ki local list se hat jayenge. Jaari rakhein?`)) return;
+      await saveCards(local.filter(validCard)); await put('cards', []); toast('Cards account mein aa gaye'); go('account');
+    });
+  });
+  $('#reload').onclick = e => busy(e.target, async () => { await loadData(); go('account'); });
+  $('#out').onclick = e => busy(e.target, () => Cloud.logOut());
+}
+
 let cur, side = 'front', selected = null, view = 'home', bulk = null;
 
 const ask = text => new Promise(res => { const d = $('#confirm'); $('p', d).textContent = text; d.returnValue = ''; d.onclose = () => res(d.returnValue === 'ok'); d.showModal(); });
@@ -383,7 +537,7 @@ async function makePdf(list, sheet, progress) {
   }
   return new Blob([await pdf.save()], { type: 'application/pdf' });
 }
-async function log(what, count) { history_.unshift({ what, count, at: new Date().toLocaleString('en-IN') }); history_ = history_.slice(0, 100); await put('history', history_); }
+async function log(what, count) { history_.unshift({ what, count, at: new Date().toLocaleString('en-IN') }); history_ = history_.slice(0, 100); await put(historyKey(), history_); }
 async function busy(btn, fn) { btn.disabled = true; try { await fn(); } catch (e) { console.error(e); toast(e.code === 'declined' ? 'Download cancel hua' : 'Error: ' + e.message, true); } finally { btn.disabled = false; } }
 
 async function exportCard(c, type) {
@@ -417,7 +571,7 @@ async function readImage(file, max = 1000) {
 }
 
 /* ---------- views ---------- */
-const NAV = [['home','Dashboard'],['new','Create New ID Card'],['mine','My ID Cards'],['templates','Templates'],['bulk','Bulk Generator'],['history','Download History'],['settings','Settings']];
+const NAV = [['home','Dashboard'],['new','Create New ID Card'],['mine','My ID Cards'],['templates','Templates'],['bulk','Bulk Generator'],['history','Download History'],['settings','Settings'],['account','Account / Login']];
 function go(v) {
   view = v; if (v === 'new') { cur = fresh(cur?.template); view = 'edit'; side = 'front'; selected = null; }
   $('nav').innerHTML = '<div class="brand">ID Card Studio</div>' + NAV.map(([k, n]) => `<button data-go="${k}" class="${k === view || (view === 'edit' && k === 'new') ? 'on' : ''}">${n}</button>`).join('');
@@ -437,12 +591,12 @@ const VIEWS = {
   },
   templates(m) { m.innerHTML = '<h1>ID Card Templates</h1><p class="sub">Kisi bhi design par click karke editor kholein.</p>'; templateGrid(m); },
   mine(m) {
-    m.innerHTML = `<h1>My ID Cards</h1><p class="sub">Ye cards isi browser mein save hote hain.</p>` + (cards.length ? `<div class="grid">${cards.map(c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`).join('')}</div>` : '<div class="panel">Abhi koi card save nahi hai. <button class="btn p" data-go="new">Naya card banayein</button></div>');
+    m.innerHTML = `<h1>My ID Cards</h1><p class="sub">${user ? 'Ye cards aapke account mein online save hain.' : 'Ye cards abhi sirf is browser mein save hain. Online save ke liye Account se login karein.'}</p>` + (cards.length ? `<div class="grid">${cards.map(c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`).join('')}</div>` : '<div class="panel">Abhi koi card save nahi hai. <button class="btn p" data-go="new">Naya card banayein</button></div>');
     thumbs(m, cards);
   },
   history(m) {
     m.innerHTML = `<h1>Download History</h1><p class="sub">Pichhle 100 downloads.</p><div class="panel">${history_.length ? `<table><tr><th>File</th><th>Cards</th><th>Time</th></tr>${history_.map(h => `<tr><td>${esc(h.what)}</td><td>${h.count}</td><td>${esc(h.at)}</td></tr>`).join('')}</table><p><button class="btn d" id="clearH">History saaf karein</button></p>` : 'Abhi tak koi download nahi.'}</div>`;
-    const b = $('#clearH'); if (b) b.onclick = async () => { if (await ask('Poori history delete karein?')) { history_ = []; await put('history', history_); go('history'); } };
+    const b = $('#clearH'); if (b) b.onclick = async () => { if (await ask('Poori history delete karein?')) { history_ = []; await put(historyKey(), history_); go('history'); } };
   },
   settings(m) {
     m.innerHTML = `<h1>Settings</h1><p class="sub">Ye values naye cards aur bulk cards par lagti hain.</p><div class="panel" style="max-width:560px">
@@ -452,7 +606,7 @@ const VIEWS = {
     <div class="field"><label>QR verification URL</label><input id="sUrl" maxlength="120" placeholder="https://aapkiwebsite.com/verify" value="${esc(settings.verifyUrl)}"><div class="hint">QR mein sirf ye URL aur ID number jata hai. Khali chhodne par sirf ID number. Verify page aapko alag se banana hoga.</div></div>
     <div class="field"><label>QR color (gehra rang hi lagega)</label><input type="color" id="sQr" value="${settings.qrColor}"></div>
     <div class="row"><button class="btn" id="theme">Light / Dark mode</button><button class="btn" id="backup">Backup download</button><label class="btn">Backup restore<input type="file" id="restore" accept=".json" hidden></label></div></div>`;
-    const set = async (k, v) => { settings[k] = v; await put('settings', settings); toast('Save ho gaya'); };
+    const set = async (k, v) => { settings[k] = v; try { await saveSettings(); toast('Save ho gaya'); } catch (x) { toast(x.message, true); } };
     $('#sOrg').onchange = e => set('org', e.target.value.trim()); $('#sUrl').onchange = e => { const v = e.target.value.trim(); if (v && !/^https?:\/\/\S+$/i.test(v)) return toast('URL http:// ya https:// se shuru hona chahiye', true); set('verifyUrl', v); };
     $('#sQr').onchange = e => set('qrColor', e.target.value);
     for (const [id, k] of [['#sLogo','logo'],['#sSign','signature']]) $(id).onchange = async e => { try { await set(k, await readImage(e.target.files[0], 600)); go('settings'); } catch (x) { toast(x.message, true); } };
@@ -460,10 +614,11 @@ const VIEWS = {
     $('#backup').onclick = e => busy(e.target, () => save(new Blob([JSON.stringify({ cards, settings })], { type: 'application/json' }), 'idcard-backup.json'));
     $('#restore').onchange = async e => { try {
       const j = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(j.cards)) throw 0;
-      const ok = j.cards.filter(c => c && /^c[a-z0-9]+$/.test(c.id) && c.data && c.images && c.enabled && c.style && c.layout);
-      const ids = new Set(ok.map(c => c.id)); cards = ok.concat(cards.filter(c => !ids.has(c.id))); await put('cards', cards); toast(ok.length + ' cards restore ho gaye');
+      const ok = j.cards.filter(validCard);
+      try { await saveCards(ok); toast(ok.length + ' cards restore ho gaye'); } catch (x) { toast(x.message, true); }
     } catch (x) { toast('Ye valid backup file nahi hai', true); } };
   },
+  account: accountView,
   edit: editor,
   bulk: bulkView
 };
@@ -527,9 +682,8 @@ function editor(m) {
     if (!String(d.name || '').trim()) return toast('Full Name zaroori hai', true);
     if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) return toast('Email sahi nahi hai', true);
     for (const k of ['phone','emergency']) if (d[k] && !/^[+\d][\d\s()-]{5,19}$/.test(d[k])) return toast(LABEL[k] + ' sahi nahi hai', true);
-    const copy = JSON.parse(JSON.stringify(c)), i = cards.findIndex(x => x.id === c.id);
-    const next = i < 0 ? [copy, ...cards] : cards.map(x => x.id === c.id ? copy : x);
-    await put('cards', next); cards = next; toast(idb ? 'Card save ho gaya' : 'Is browser mein storage band hai, page band karne par card chala jayega', !idb);
+    await saveCards([JSON.parse(JSON.stringify(c))]);
+    if (user) toast('Card account mein save ho gaya'); else toast(idb ? 'Card is browser mein save ho gaya' : 'Is browser mein storage band hai, page band karne par card chala jayega', !idb);
   });
 }
 
@@ -631,7 +785,7 @@ function bulkView(m) {
     box.querySelectorAll('[data-one]').forEach(b => b.onclick = () => busy(b, () => exportCard(list[+b.dataset.one], 'pdf')));
     box.querySelectorAll('[data-b]').forEach(b => b.onclick = () => busy(b, async () => {
       const kind = b.dataset.b, pg = $('#pg'); pg.hidden = false; pg.value = 0; const step = n => pg.value = n;
-      if (kind === 'save') { const next = [...list, ...cards]; await put('cards', next); cards = next; toast(list.length + ' cards save ho gaye'); }
+      if (kind === 'save') { await saveCards(list, step); toast(list.length + ' cards save ho gaye'); }
       else {
         if (kind === 'zip') {
           const zip = new JSZip();
@@ -653,11 +807,10 @@ document.addEventListener('click', async e => {
   else if (d.use) { cur = fresh(d.use); side = 'front'; selected = null; go('edit'); }
   else if (d.edit) { cur = JSON.parse(JSON.stringify(cards.find(c => c.id === d.edit))); side = 'front'; selected = null; go('edit'); }
   else if (d.pdf) busy(t, () => exportCard(cards.find(c => c.id === d.pdf), 'pdf'));
-  else if (d.del && await ask('Ye ID card hamesha ke liye delete karein?')) { cards = cards.filter(c => c.id !== d.del); await put('cards', cards); go('mine'); toast('Card delete ho gaya'); }
+  else if (d.del && await ask('Ye ID card hamesha ke liye delete karein?')) { try { await removeCard(d.del); go('mine'); toast('Card delete ho gaya'); } catch (x) { toast(x.message, true); } }
 });
 (async () => {
-  idb = await openDB();
-  cards = (await get('cards')) || []; history_ = (await get('history')) || []; settings = { ...settings, ...(await get('settings')) };
-  document.documentElement.dataset.theme = settings.theme; go('home');
+  idb = await openDB(); await loadData(); go('home');
+  if (!await Cloud.init(onUser)) { cloudState = 'off'; if (view === 'account') go('account'); }
 })();
 </script></body></html>
