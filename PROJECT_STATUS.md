@@ -4,7 +4,7 @@
 Features added. Next: publish new rules in Firebase and test on the live project.
 
 ## Completed
-- 26 templates with search, category filter and sort
+- 32 templates (6 new hospital designs with address and mobile number in header) with search, category filter and sort
 - Editor: separate movable elements, custom text/image/box, rotate, layers, lock, zoom, undo/redo, autosave, field renaming
 - PDF (CR80), A4 sheet, PNG/JPG at 600 DPI
 - Excel/CSV bulk with row validation (bad rows skipped)

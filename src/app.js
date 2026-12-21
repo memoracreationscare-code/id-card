@@ -10,10 +10,10 @@ const put = (k, v) => new Promise((res, rej) => { if (!idb) { mem[k] = v; return
 
 let cards = [], history_ = [], settings = { theme: 'light', verifyUrl: '', qrColor: '#000000', org: '', logo: '', signature: '' };
 let user = null, cloudState = 'loading';
-const SHARED = ['org', 'logo', 'signature', 'verifyUrl', 'qrColor'];
+const SHARED = ['org', 'orgaddress', 'orgphone', 'logo', 'signature', 'verifyUrl', 'qrColor'];
 const validCard = c => c && /^c[a-z0-9]+$/.test(c.id) && c.data && c.images && c.enabled && c.style && c.layout;
 const pick = o => Object.fromEntries(SHARED.filter(k => typeof o[k] === 'string').map(k => [k, o[k]]));
-const DEFAULTS = { theme: 'light', verifyUrl: '', qrColor: '#000000', org: '', logo: '', signature: '' };
+const DEFAULTS = { theme: 'light', orgaddress: '', orgphone: '', verifyUrl: '', qrColor: '#000000', org: '', logo: '', signature: '' };
 
 /* Images are shrunk before upload: one Firestore document can hold about 1 MB */
 async function shrink(src, max, type) {
@@ -122,7 +122,7 @@ let cur, side = 'front', selected = null, view = 'home', bulk = null;
 
 const ask = text => new Promise(res => { const d = $('#confirm'); $('p', d).textContent = text; d.returnValue = ''; d.onclose = () => res(d.returnValue === 'ok'); d.showModal(); });
 
-function fresh(tid) { const c = newCard(tid); c.data.org = settings.org; if (settings.logo) c.images.logo = settings.logo; if (settings.signature) c.images.signature = settings.signature; c.data.idno = 'ID-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random() * 90000) + 10000); return c; }
+function fresh(tid) { const c = newCard(tid); c.data.org = settings.org; c.data.orgaddress = settings.orgaddress || ''; c.data.orgphone = settings.orgphone || ''; if (settings.logo) c.images.logo = settings.logo; if (settings.signature) c.images.signature = settings.signature; c.data.idno = 'ID-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random() * 90000) + 10000); return c; }
 const art = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); return cv.toDataURL(); };
 let ART;
 const sampleArt = () => ART || (ART = {
@@ -130,7 +130,7 @@ const sampleArt = () => ART || (ART = {
     g.fillStyle = '#475569'; g.beginPath(); g.arc(115, 112, 52, 0, 7); g.fill(); g.beginPath(); g.ellipse(115, 278, 98, 96, 0, Math.PI, 0); g.fill(); }),
   logo: art(120, 120, g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(60, 60, 58, 0, 7); g.fill(); g.fillStyle = '#f59e0b'; g.beginPath(); g.arc(60, 70, 24, Math.PI, 0); g.fill();
     g.strokeStyle = '#1e3a8a'; g.lineWidth = 6; g.beginPath(); g.moveTo(22, 72); g.lineTo(98, 72); g.moveTo(34, 86); g.lineTo(86, 86); g.stroke(); }) });
-const sample = tid => { const c = newCard(tid); c.images = { ...sampleArt() }; c.data = { org: 'Sunrise Institute', name: 'Aarav Sharma', designation: 'Class X - A', idno: 'ID-2026-10234', department: 'Science', dob: '2010-04-12', blood: 'B+', phone: '98765 43210', expiry: '2027-03-31', father: 'R. Sharma', address: '12 Park Road, Sample City' }; return c; };
+const sample = tid => { const c = newCard(tid); c.images = { ...sampleArt() }; c.data = { org: 'Sunrise Institute', name: 'Aarav Sharma', designation: 'Class X - A', idno: 'ID-2026-10234', department: 'Science', dob: '2010-04-12', blood: 'B+', phone: '98765 43210', expiry: '2027-03-31', father: 'R. Sharma', address: '12 Park Road, Sample City' }; if (/^hosp\d$/.test(tid)) Object.assign(c.data, { org: 'City Care Hospital', orgaddress: '24 Station Road, Sample City - 110001', orgphone: '98765 00000', name: tid === 'hosp5' ? 'Anita Thomas' : 'Dr. Priya Verma', designation: tid === 'hosp5' ? 'Staff Nurse' : 'Senior Physician', department: 'General Medicine', idno: 'CCH-1042' }); return c; };
 
 /* ---------- downloads ---------- */
 async function save(blob, name) {
@@ -246,7 +246,7 @@ const VIEWS = {
   ...INFO,
   admin: adminView,
   home(m) {
-    const recent = cards.slice(0, 4), shows = [sample('school'), sample('company')], picks = ['student','teacher','hospital','company'].map(sample);
+    const recent = cards.slice(0, 4), shows = [sample('school'), sample('company')], picks = ['student','teacher','hosp1','company'].map(sample);
     shows.forEach((c, i) => c.id = 'fan' + i);
     const stat = (k, g, v, label) => `<div class="panel"><span class="badge ${g}">${icon(k)}</span><div><b>${v}</b><span class="hint">${label}</span></div></div>`;
     const feature = (k, g, t, d, to) => `<button class="tile feature" data-go="${to}"><span class="badge ${g}">${icon(k)}</span><span><h3>${t}</h3><span class="hint">${d}</span></span></button>`;
@@ -288,13 +288,15 @@ const VIEWS = {
   settings(m) {
     m.innerHTML = head('Settings', 'Ye values naye cards aur bulk cards par lagti hain.') + `<div class="cols">
     <div class="panel"><h3>Organization</h3><div class="field"><label>Organization Name</label><input id="sOrg" maxlength="60" value="${esc(settings.org)}"></div>
+    <div class="field"><label>Hospital / Organization Address</label><textarea id="sAddr" maxlength="160" rows="2">${esc(settings.orgaddress)}</textarea></div>
+    <div class="field"><label>Hospital / Organization Mobile No.</label><input type="tel" id="sPhone" maxlength="40" value="${esc(settings.orgphone)}"></div>
     <div class="field"><label>Default Logo ${settings.logo ? '(set hai)' : ''}</label><input type="file" id="sLogo" accept="image/*"></div>
     <div class="field"><label>Default Signature ${settings.signature ? '(set hai)' : ''}</label><input type="file" id="sSign" accept="image/*"></div></div>
     <div class="panel"><h3>QR Code</h3><div class="field"><label>Verification URL</label><input id="sUrl" maxlength="120" placeholder="https://aapkiwebsite.com/verify" value="${esc(settings.verifyUrl)}"><div class="hint">QR mein sirf ye URL aur ID number jata hai. Khali chhodne par sirf ID number. Verify page alag se banana hoga.</div></div>
     <div class="field"><label>QR color (gehra rang hi lagega)</label><input type="color" id="sQr" value="${esc(settings.qrColor)}"></div></div>
     <div class="panel"><h3>Look aur Backup</h3><div class="row"><button class="btn" id="theme">Light / Dark mode</button><button class="btn" id="backup">Backup download</button><label class="btn">Backup restore<input type="file" id="restore" accept=".json" hidden></label></div></div></div>`;
     const set = async (k, v) => { settings[k] = v; try { await saveSettings(); toast('Save ho gaya'); } catch (x) { toast(x.message, true); } };
-    $('#sOrg').onchange = e => set('org', e.target.value.trim()); $('#sUrl').onchange = e => { const v = e.target.value.trim(); if (v && !/^https?:\/\/\S+$/i.test(v)) return toast('URL http:// ya https:// se shuru hona chahiye', true); set('verifyUrl', v); };
+    $('#sOrg').onchange = e => set('org', e.target.value.trim()); $('#sAddr').onchange = e => set('orgaddress', e.target.value.trim()); $('#sPhone').onchange = e => set('orgphone', e.target.value.trim()); $('#sUrl').onchange = e => { const v = e.target.value.trim(); if (v && !/^https?:\/\/\S+$/i.test(v)) return toast('URL http:// ya https:// se shuru hona chahiye', true); set('verifyUrl', v); };
     $('#sQr').onchange = e => set('qrColor', e.target.value);
     for (const [id, k] of [['#sLogo','logo'],['#sSign','signature']]) $(id).onchange = async e => { try { await set(k, await readImage(e.target.files[0], 600)); go('settings'); } catch (x) { toast(x.message, true); } };
     $('#theme').onclick = async () => { await set('theme', settings.theme === 'dark' ? 'light' : 'dark'); document.documentElement.dataset.theme = settings.theme; };
@@ -354,7 +356,7 @@ function editor(m) {
   m.innerHTML = head('ID Card Editor', 'Har text aur photo ko alag khiskayein, ghumayein ya resize karein.') + `<div class="editor">
   <div><div class="panel"><div class="field"><label>Template</label><select id="tsel">${TEMPLATES.map(t => `<option value="${t.id}" ${t.id === c.template ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div></div>
   ${group('Personal details', ['name','father','mother','dob','gender','blood'], true)}
-  ${group('Organization details', ['org','idno','designation','department','doj','expiry'], true)}
+  ${group('Organization details', ['org','orgaddress','orgphone','idno','designation','department','doj','expiry'], true)}
   ${group('Contact', ['phone','emergency','email','address'])}
   ${group('Photo, logo aur codes', ['photo','logo','signature','qr','barcode'])}
   <details class="panel" data-g="Design" ${openGroups.has('Design') ? 'open' : ''}><summary>Design aur colors</summary><div><div class="two">
@@ -571,7 +573,7 @@ function bulkCards() {
   const year = new Date().getFullYear(), seen = {};
   return bulk.rows.map((row, i) => {
     const c = fresh(bulk.template);
-    for (const [k] of MAPPABLE) { const col = bulk.map[k]; if (col >= 0 && k !== 'photofile') { const v = String(row[col] ?? '').trim(); if (v || k !== 'org') c.data[k] = ['dob','doj','expiry'].includes(k) ? toISO(v) : v; } }
+    for (const [k] of MAPPABLE) { const col = bulk.map[k]; if (col >= 0 && k !== 'photofile') { const v = String(row[col] ?? '').trim(); if (v || !k.startsWith('org')) c.data[k] = ['dob','doj','expiry'].includes(k) ? toISO(v) : v; } }
     if (!c.data.idno || bulk.map.idno < 0) c.data.idno = `ID-${year}-${String(i + 1).padStart(5, '0')}`;
     const want = bulk.map.photofile >= 0 ? String(row[bulk.map.photofile] ?? '').trim() : '';
     const photo = bulk.photos[want.toLowerCase()] || bulk.photos[want.toLowerCase().replace(/\.\w+$/, '')] || bulk.photos[c.data.idno.toLowerCase()];

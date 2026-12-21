@@ -22,7 +22,14 @@ TEMPLATES.forEach(t => t.category = CATEGORY[t.id]);
  ['sports','Sports ID Card','Other','PLAYER','diagonal','portrait','#14532d','#f97316'],
  ['general','General Organization ID Card','Other','MEMBER ID','band','portrait','#374151','#14b8a6']
 ].forEach(([id,name,category,title,style,orientation,primary,accent]) => TEMPLATES.push({ id,name,category,title,style,orientation,primary,accent,bg:'#ffffff',font:'Segoe UI' }));
-const BUILTIN_COUNT = TEMPLATES.length, STYLES = ['arc','band','wave','side','diagonal','split','frame','stripes','cross','dots'];
+[['hosp1','Hospital ID - Classic','STAFF','med1','portrait','#0b4f8a','#dc2626'],
+ ['hosp2','Hospital ID - Modern','MEDICAL STAFF','med2','portrait','#0f766e','#0891b2'],
+ ['hosp3','Hospital ID - Clean White','STAFF ID','med3','portrait','#1d4ed8','#dc2626'],
+ ['hosp4','Doctor ID Card','DOCTOR','med2','landscape','#1e3a8a','#0369a1'],
+ ['hosp5','Nurse ID Card','NURSING STAFF','med3','portrait','#be185d','#7c3aed'],
+ ['hosp6','Hospital ID - Landscape','HOSPITAL STAFF','med1','landscape','#065f46','#b91c1c']
+].forEach(([id,name,title,style,orientation,primary,accent]) => TEMPLATES.push({ id,name,category:'Medical',title,style,orientation,primary,accent,bg:'#ffffff',font:'Segoe UI' }));
+const BUILTIN_COUNT = TEMPLATES.length, STYLES = ['arc','band','wave','side','diagonal','split','frame','stripes','cross','dots','med1','med2','med3'];
 
 /* templates added by the admin (values are checked before use) */
 function applyAdminTemplates(list) {

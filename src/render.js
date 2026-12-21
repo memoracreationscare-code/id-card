@@ -2,7 +2,7 @@
 const FIELDS = [
   ['name','Full Name','text'],['photo','Profile Photo','image'],['father',"Father's Name",'text'],['mother',"Mother's Name",'text'],
   ['dob','Date of Birth','date'],['gender','Gender','select',['','Male','Female','Other']],['blood','Blood Group','select',['','A+','A-','B+','B-','AB+','AB-','O+','O-']],
-  ['idno','ID Number','text'],['org','Organization Name','text'],['designation','Designation / Class','text'],['department','Department','text'],
+  ['idno','ID Number','text'],['org','Organization / Hospital Name','text'],['orgaddress','Hospital Address (hospital cards)','textarea'],['orgphone','Hospital Mobile No. (hospital cards)','tel'],['designation','Designation / Class','text'],['department','Department','text'],
   ['phone','Phone Number','tel'],['email','Email','email'],['address','Address','textarea'],['doj','Date of Joining','date'],['expiry','Expiry Date','date'],
   ['emergency','Emergency Contact','tel'],['qr','QR Code','auto'],['barcode','Barcode','auto'],['signature','Signature','image'],['logo','Organization Logo','image']
 ];
@@ -34,8 +34,19 @@ function newCard(tid = 'school') {
     layout: { front: {}, back: {} }, props: { front: {}, back: {} }, extras: [] };
 }
 
+/* hospital designs: name, address and mobile number in the header */
+const isMed = card => /^med\d$/.test(card.style.deco || tpl(card.template).style);
+function medDefaults(p, side) {
+  const header = p ? { logo:[28,34,108,108], org:[148,30,466,66], orgaddress:[148,100,466,66], orgphone:[148,170,466,34] }
+    : { logo:[30,30,112,112], org:[160,20,820,60], orgaddress:[160,82,820,40], orgphone:[160,126,820,32] };
+  if (side === 'front') return Object.assign(header, p
+    ? { title:[120,238,398,42], photo:[204,296,230,276], name:[30,590,578,54], designation:[30,644,578,34], fields:[62,690,514,204], barcode:[36,906,330,80], signature:[424,896,184,94] }
+    : { title:[40,186,230,40], photo:[40,240,230,276], name:[300,184,670,56], designation:[300,242,670,34], fields:[300,288,670,230], barcode:[300,532,380,82], signature:[790,524,180,94] });
+  return Object.assign(header, p ? { fields:[50,256,538,360], qr:[199,632,240,240], terms:[50,884,538,96] } : { fields:[46,190,610,320], qr:[716,215,250,250], terms:[46,524,919,84] });
+}
 function defaults(card, side) {
   const [W, H] = size(card), p = W < H, st = card.style.deco || tpl(card.template).style;
+  if (isMed(card)) return medDefaults(p, side);
   if (side === 'front') {
     if (p) return { logo:[34,34,108,108], org:[158,40,450,68], title:[158,108,450,38], photo:[204,188,230,278], name:[30,482,578,58], designation:[30,540,578,36], fields:[62,590,514,270], barcode:[40,875,330,92], signature:[410,868,190,104] };
     const x = st === 'side' ? 90 : 0;
@@ -55,6 +66,7 @@ function boxes(card, side) {
   const add = (key, rect, extra) => { const p = propsOf(card, side, key); if (p.hidden) return; const [x, y, w, h] = card.layout[side][key] || rect; out[key] = { ...p, ...extra, x, y, w, h }; };
   for (const k in d) {
     if (k === 'org' && !card.enabled.org) continue;
+    if ((k === 'orgaddress' || k === 'orgphone') && (!card.enabled[k] || !card.data[k])) continue;
     if (['logo','photo','name','designation','barcode','signature','qr'].includes(k) && !card.enabled[k]) continue;
     if (k !== 'fields') { add(k, d[k]); continue; }
     const [fx, fy, fw, fh] = card.layout[side].fields || d.fields;
@@ -104,6 +116,18 @@ function decorate(g, card, side, W, H) {
   const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); };
   rect(bg, 0, 0, W, H);
+  if (/^med\d$/.test(st)) {
+    const top = p ? 222 : 170, cross = (x, y, u, c, alpha) => { g.save(); g.globalAlpha = alpha; rect(c, x - u / 2, y - u * 1.5, u, u * 3); rect(c, x - u * 1.5, y - u / 2, u * 3, u); g.restore(); };
+    cross(W / 2, H * .64, p ? 100 : 80, P, .05);
+    if (st === 'med1') { rect(P, 0, 0, W, top); rect(A, 0, top, W, 9); rect(P, 0, H - 14, W, 14); cross(W - 30, 26, 10, '#ffffff', .35); }
+    else if (st === 'med2') {
+      const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, P); gr.addColorStop(1, A);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, top - 6); g.quadraticCurveTo(W / 2, top + 30, 0, top - 6); g.fill();
+      g.strokeStyle = A; g.lineWidth = 4; g.beginPath(); const y = H - 14;
+      [[0,0],[W*.36,0],[W*.40,-8],[W*.44,0],[W*.48,-22],[W*.52,10],[W*.56,0],[W,0]].forEach(([x, dy], i) => i ? g.lineTo(x, y + dy) : g.moveTo(x, y + dy)); g.stroke();
+    } else { rect(P, 0, 0, W, 16); rect(A, 0, top - 4, W, 5); rect(P, 0, H - 22, W, 22); rect(A, 0, H - 28, W, 6); }
+    return;
+  }
   const curve = (c, base, dip) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, base); g.quadraticCurveTo(W / 2, base + dip, 0, base); g.fill(); };
   if (st === 'arc') { curve(A, hh + 4, 46); curve(P, hh - 8, 40); rect(P, 0, H - 24, W, 24); }
   else if (st === 'band') { rect(P, 0, 0, W, hh); rect(A, 0, hh, W, 10); rect(A, 0, H - 16, W, 6); rect(P, 0, H - 10, W, 10); }
@@ -134,7 +158,8 @@ async function render(canvas, card, side, scale, settings) {
   decorate(g, card, side, W, H);
   const b = boxes(card, side), d = card.data;
   const ink = isDark(s.bg) ? '#f8fafc' : '#111827', muted = isDark(s.bg) ? '#cbd5e1' : '#4b5563';
-  const head = isDark(s.primary) ? '#ffffff' : '#111827';
+  const med = isMed(card), deco = s.deco || tpl(card.template).style;
+  const head = med && deco === 'med3' ? (isDark(s.bg) ? '#f8fafc' : s.primary) : isDark(s.primary) ? '#ffffff' : '#111827';
   const nameColor = isDark(s.bg) === isDark(s.primary) ? ink : s.primary;
   const contain = (img, r) => { const q = Math.min(r.w / img.width, r.h / img.height), w = img.width * q, h = img.height * q; g.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h); };
   const hold = (r, text) => { g.fillStyle = '#e5e7eb'; g.fillRect(r.x, r.y, r.w, r.h); fit(g, text, r.x + 4, r.y + r.h / 2, r.w - 8, 24, F, 600, '#6b7280'); };
@@ -160,7 +185,15 @@ async function render(canvas, card, side, scale, settings) {
       }
       return;
     }
-    if (key === 'org') fit(g, (d.org || 'Organization Name').toUpperCase(), r.x, r.y + r.h / 2, r.w, r.h * .66 * k, F, 800, tone(head));
+    if (key === 'orgaddress') {
+      let fs = r.h * (W < H ? .36 : .6) * k, lines;
+      for (;; fs--) { g.font = `500 ${fs}px "${F}", sans-serif`; lines = wrap(g, d.orgaddress, r.w); if (lines.length * fs * 1.2 <= r.h || fs <= 11) break; }
+      g.fillStyle = tone(head); g.textAlign = 'center'; g.textBaseline = 'middle';
+      lines.forEach((l, i) => g.fillText(l, r.x + r.w / 2, r.y + r.h / 2 + (i - (lines.length - 1) / 2) * fs * 1.2));
+    }
+    else if (key === 'orgphone') fit(g, 'Mob: ' + d.orgphone, r.x, r.y + r.h / 2, r.w, r.h * .74 * k, F, 800, tone(head));
+    else if (key === 'title' && med) { g.fillStyle = s.accent; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, r.h / 2); g.fill(); fit(g, s.title, r.x + 12, r.y + r.h / 2, r.w - 24, r.h * .58 * k, F, 800, r.color || (isDark(s.accent) ? '#ffffff' : '#111827')); }
+    else if (key === 'org') fit(g, (d.org || (med ? 'Hospital Name' : 'Organization Name')).toUpperCase(), r.x, r.y + r.h / 2, r.w, r.h * .66 * k, F, 800, tone(head));
     else if (key === 'title') fit(g, s.title, r.x, r.y + r.h / 2, r.w, r.h * .7 * k, F, 600, tone(head));
     else if (key === 'logo') { if (logo) contain(logo, r); else { g.fillStyle = '#fff'; g.beginPath(); g.arc(r.x + r.w/2, r.y + r.h/2, Math.min(r.w, r.h)/2, 0, 7); g.fill(); fit(g, 'LOGO', r.x, r.y + r.h/2, r.w, r.h*.22, F, 700, '#9ca3af'); } }
     else if (key === 'photo') {
