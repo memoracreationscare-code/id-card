@@ -36,6 +36,43 @@ progress{width:100%}
 @media(max-width:700px){.app{display:block}nav{flex-direction:row;overflow-x:auto;position:sticky;top:0;z-index:5;padding:8px}nav button{white-space:nowrap}.brand{display:none}main{padding:12px}.two{grid-template-columns:1fr}}
 #printArea{display:none}
 @media print{body>*{display:none!important}#printArea{display:block!important}#printArea img{display:block;margin:0 auto 6mm;break-inside:avoid}}
+
+/* ---------- glass theme ---------- */
+:root{--glass:rgba(255,255,255,.55);--glass2:rgba(255,255,255,.7);--edge:rgba(255,255,255,.8);--line:rgba(90,80,160,.18);--shadow:0 8px 32px rgba(60,40,140,.13);--sky:linear-gradient(135deg,#e8e4ff,#fbe7f6 45%,#dff3ff)}
+:root[data-theme=dark]{--glass:rgba(30,32,56,.55);--glass2:rgba(34,36,62,.82);--edge:rgba(255,255,255,.1);--line:rgba(255,255,255,.14);--shadow:0 8px 32px rgba(0,0,0,.4);--sky:linear-gradient(135deg,#0d0e1c,#1d1236 45%,#081d2e)}
+[hidden]{display:none!important}
+body{background:var(--sky) fixed;min-height:100vh}
+body::before,body::after{content:"";position:fixed;z-index:-1;width:46vmax;height:46vmax;border-radius:50%;opacity:.35;pointer-events:none}
+body::before{top:-14vmax;right:-10vmax;background:radial-gradient(circle,#8b7bff,transparent 68%)}
+body::after{bottom:-18vmax;left:-8vmax;background:radial-gradient(circle,#ff7ac3,transparent 68%)}
+nav,.panel,.tile,.btn,dialog,.hero{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%)}
+.panel,.tile,.hero{box-shadow:var(--shadow);border-radius:20px}
+nav{margin:12px 0 12px 12px;border-radius:22px;box-shadow:var(--shadow);position:sticky;top:12px;height:calc(100vh - 24px);overflow-y:auto}
+nav small{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10.5px;font-weight:700;padding:12px 10px 2px}
+nav button{transition:background .2s}nav button:hover:not(.on){background:var(--glass2)}
+nav .acct{margin-top:auto;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column}
+nav .acct button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{width:100%;max-width:1240px;margin:0 auto}
+.btn.p{background:var(--grad);box-shadow:0 6px 18px rgba(130,70,210,.35)}.btn.p,nav button.on{color:#fff}
+input:not([type=checkbox]):not([type=color]):not([type=range]),select,textarea{background:var(--glass2);border-color:var(--line)}
+select option{background:var(--bg);color:var(--ink)}
+dialog{background:var(--glass2)}dialog::backdrop{background:rgba(15,10,40,.35);backdrop-filter:blur(3px)}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}.head p.sub{margin:0}
+.hero{padding:26px;margin-bottom:14px}.hero h1{font-size:28px}.hero p{color:var(--muted);margin:0 0 16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}.stats .panel{margin:0}
+h2{font-size:16px;margin:22px 0 10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}.cols .panel{margin:0}
+details.panel{padding:0}details.panel>summary{cursor:pointer;padding:14px 16px;font-weight:700;list-style:none;display:flex;justify-content:space-between}
+details.panel>summary::after{content:"+";font-size:18px;line-height:1;color:var(--pri)}details[open].panel>summary::after{content:"−"}
+details.panel>div{padding:0 16px 10px}
+.preview{top:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.center{max-width:420px;margin:6vh auto 0}
+.search{max-width:280px}
+@media(max-width:700px){nav{margin:0;border-radius:0;height:auto;top:0;overflow-x:auto;overflow-y:hidden}nav small{display:none}nav .acct{margin:0;border:0;padding:0;flex-direction:row}nav .acct button{overflow:visible}.stats{gap:8px}.stats .panel{padding:10px}.stats b{font-size:22px}.preview{position:static}.hero{padding:18px}}
+@media print{body::before,body::after{display:none}}
+.head input.search{width:240px!important}
+.stage canvas{max-height:calc(100vh - 325px);min-height:260px}
+@media(max-width:900px){.stage canvas{max-height:68vh}}
 </style></head><body><div class="app"><nav></nav><main></main></div><div id="toast" role="status"></div><div id="printArea"></div><dialog id="confirm"><form method="dialog"><p></p><div class="row"><button class="btn" value="">Cancel</button><button class="btn p" value="ok">Haan</button></div></form></dialog><script>!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
     Copyright (c) Microsoft Corporation. All rights reserved.
@@ -461,10 +498,9 @@ async function onUser(u) {
 }
 
 function accountView(m) {
-  if (cloudState !== 'ready') { m.innerHTML = `<h1>Account</h1><div class="panel">${cloudState === 'loading' ? 'Login service load ho rahi hai…' : 'Login abhi uplabdh nahi hai (internet ya preview ki wajah se). Cards is browser mein save honge.'}</div>`; return; }
+  if (cloudState !== 'ready') { m.innerHTML = `<div class="center"><h1>Account</h1></div><div class="panel center">${cloudState === 'loading' ? 'Login service load ho rahi hai…' : 'Login abhi uplabdh nahi hai (internet ya preview ki wajah se). Cards is browser mein save honge.'}</div>`; return; }
   if (!user) {
-    m.innerHTML = `<h1>Login / Signup</h1><p class="sub">Login karne par cards online save honge aur kisi bhi device par milenge.</p>
-    <form class="panel" id="auth" style="max-width:380px"><div class="field"><label>Email</label><input type="email" id="em" required autocomplete="email"></div>
+    m.innerHTML = `<form class="panel center" id="auth"><h1>Login / Signup</h1><p class="sub">Login karne par cards online save honge aur kisi bhi device par milenge.</p><div class="field"><label>Email</label><input type="email" id="em" required autocomplete="email"></div>
     <div class="field"><label>Password</label><input type="password" id="pw" minlength="6" autocomplete="current-password"></div>
     <div class="row"><button class="btn p" value="in">Login</button><button class="btn" value="up">Naya account</button><button class="btn" value="reset">Password bhool gaye?</button></div></form>`;
     $('#auth').onsubmit = e => {
@@ -480,7 +516,7 @@ function accountView(m) {
     };
     return;
   }
-  m.innerHTML = `<h1>Account</h1><div class="panel" style="max-width:520px"><p><b>${esc(user.email)}</b><br><span class="hint">${cards.length} cards account mein save hain.</span></p>
+  m.innerHTML = `<div class="panel center"><h1>Account</h1><p><b>${esc(user.email)}</b><br><span class="hint">${cards.length} cards account mein save hain.</span></p>
   <div class="row"><button class="btn" id="move" hidden></button><button class="btn" id="reload">Dobara load karein</button><button class="btn d" id="out">Logout</button></div></div>`;
   get('cards').then(local => {
     const b = $('#move'); if (!b || !local?.length) return;
@@ -574,7 +610,11 @@ async function readImage(file, max = 1000) {
 const NAV = [['home','Dashboard'],['new','Create New ID Card'],['mine','My ID Cards'],['templates','Templates'],['bulk','Bulk Generator'],['history','Download History'],['settings','Settings'],['account','Account / Login']];
 function go(v) {
   view = v; if (v === 'new') { cur = fresh(cur?.template); view = 'edit'; side = 'front'; selected = null; }
-  $('nav').innerHTML = '<div class="brand">ID Card Studio</div>' + NAV.map(([k, n]) => `<button data-go="${k}" class="${k === view || (view === 'edit' && k === 'new') ? 'on' : ''}">${n}</button>`).join('');
+  const on = k => k === view || (view === 'edit' && k === 'new') ? 'on' : '';
+  const btn = k => `<button data-go="${k}" class="${on(k)}">${NAV.find(n => n[0] === k)[1]}</button>`;
+  $('nav').innerHTML = '<div class="brand">ID Card Studio</div>' + btn('home') + '<small>Banayein</small>' + ['new','templates','bulk'].map(btn).join('')
+    + '<small>Mera data</small>' + ['mine','history'].map(btn).join('')
+    + `<div class="acct">${btn('settings')}<button data-go="account" class="${on('account')}" title="${esc(user?.email || '')}">${user ? esc(user.email) : 'Login / Signup'}</button></div>`;
   $('main').innerHTML = ''; VIEWS[view]($('main')); window.scrollTo(0, 0);
 }
 function thumbs(el, list) { list.forEach(c => { const cv = el.querySelector(`canvas[data-t="${c.id}"]`); if (cv) render(cv, c, 'front', .5, settings); }); }
@@ -583,29 +623,39 @@ function templateGrid(el) {
   el.insertAdjacentHTML('beforeend', `<div class="grid">${list.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${tpl(c.template).name}</b><div class="hint">${c.style.orientation}</div></button>`).join('')}</div>`);
   thumbs(el, list);
 }
+const head = (title, sub, extra = '') => `<div class="head"><div><h1>${title}</h1><p class="sub">${sub}</p></div>${extra}</div>`;
+const cardTile = c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`;
 const VIEWS = {
   home(m) {
-    m.innerHTML = `<h1>Dashboard</h1><p class="sub">Template chunein, details bharein, print-ready card download karein.</p>
-    <div class="grid" style="margin-bottom:14px"><div class="panel stat"><b>${cards.length}</b>Saved ID cards</div><div class="panel stat"><b>${history_.reduce((a, h) => a + h.count, 0)}</b>Cards downloaded</div><div class="panel stat"><b>${TEMPLATES.length}</b>Templates</div></div>
-    <div class="grid">${NAV.slice(1).map(([k, n]) => `<button class="tile" data-go="${k}"><h3>${n}</h3><span class="hint">Kholne ke liye click karein</span></button>`).join('')}</div>`;
+    const recent = cards.slice(0, 4);
+    m.innerHTML = `<div class="hero"><h1>Professional ID card, minute bhar mein</h1><p>Template chunein, details bharein, print-ready card download karein.</p><div class="row"><button class="btn p" data-go="new">+ Naya ID card</button><button class="btn" data-go="bulk">Excel se bulk banayein</button>${user ? '' : '<button class="btn" data-go="account">Login karke online save karein</button>'}</div></div>
+    <div class="stats"><div class="panel stat"><b>${cards.length}</b>Saved cards</div><div class="panel stat"><b>${history_.reduce((a, h) => a + h.count, 0)}</b>Downloaded</div><div class="panel stat"><b>${TEMPLATES.length}</b>Templates</div></div>
+    ${recent.length ? `<h2>Haal ke cards</h2><div class="grid">${recent.map(cardTile).join('')}</div>` : ''}
+    <h2>Shuru kaise karein</h2><div class="grid">${[['settings','1. Organization set karein','Naam, logo aur signature ek baar daalein'],['templates','2. Design chunein','10 templates mein se'],['new','3. Card banayein','Details bharein, save aur download karein']].map(([k, t, d]) => `<button class="tile" data-go="${k}"><h3>${t}</h3><span class="hint">${d}</span></button>`).join('')}</div>`;
+    thumbs(m, recent);
   },
-  templates(m) { m.innerHTML = '<h1>ID Card Templates</h1><p class="sub">Kisi bhi design par click karke editor kholein.</p>'; templateGrid(m); },
+  templates(m) { m.innerHTML = head('ID Card Templates', 'Kisi bhi design par click karke editor kholein.'); templateGrid(m); },
   mine(m) {
-    m.innerHTML = `<h1>My ID Cards</h1><p class="sub">${user ? 'Ye cards aapke account mein online save hain.' : 'Ye cards abhi sirf is browser mein save hain. Online save ke liye Account se login karein.'}</p>` + (cards.length ? `<div class="grid">${cards.map(c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`).join('')}</div>` : '<div class="panel">Abhi koi card save nahi hai. <button class="btn p" data-go="new">Naya card banayein</button></div>');
-    thumbs(m, cards);
+    m.innerHTML = head('My ID Cards', user ? 'Aapke account mein online save cards.' : 'Ye cards sirf is browser mein hain. Online save ke liye login karein.', `<div class="row"><input class="search" id="q" placeholder="Naam ya ID number se dhoondein" aria-label="Cards dhoondein"><button class="btn p" data-go="new">+ Naya card</button></div>`) + '<div id="list"></div>';
+    const show = () => {
+      const q = $('#q').value.trim().toLowerCase(), list = cards.filter(c => `${c.data.name} ${c.data.idno}`.toLowerCase().includes(q));
+      $('#list').innerHTML = list.length ? `<div class="grid">${list.map(cardTile).join('')}</div>` : `<div class="panel">${cards.length ? 'Koi card nahi mila.' : 'Abhi koi card save nahi hai.'}</div>`;
+      thumbs($('#list'), list);
+    };
+    $('#q').oninput = show; show();
   },
   history(m) {
-    m.innerHTML = `<h1>Download History</h1><p class="sub">Pichhle 100 downloads.</p><div class="panel">${history_.length ? `<table><tr><th>File</th><th>Cards</th><th>Time</th></tr>${history_.map(h => `<tr><td>${esc(h.what)}</td><td>${h.count}</td><td>${esc(h.at)}</td></tr>`).join('')}</table><p><button class="btn d" id="clearH">History saaf karein</button></p>` : 'Abhi tak koi download nahi.'}</div>`;
+    m.innerHTML = head('Download History', 'Is browser ke pichhle 100 downloads.') + `<div class="panel">${history_.length ? `<table><tr><th>File</th><th>Cards</th><th>Time</th></tr>${history_.map(h => `<tr><td>${esc(h.what)}</td><td>${h.count}</td><td>${esc(h.at)}</td></tr>`).join('')}</table><p><button class="btn d" id="clearH">History saaf karein</button></p>` : 'Abhi tak koi download nahi.'}</div>`;
     const b = $('#clearH'); if (b) b.onclick = async () => { if (await ask('Poori history delete karein?')) { history_ = []; await put(historyKey(), history_); go('history'); } };
   },
   settings(m) {
-    m.innerHTML = `<h1>Settings</h1><p class="sub">Ye values naye cards aur bulk cards par lagti hain.</p><div class="panel" style="max-width:560px">
-    <div class="field"><label>Organization Name</label><input id="sOrg" maxlength="60" value="${esc(settings.org)}"></div>
+    m.innerHTML = head('Settings', 'Ye values naye cards aur bulk cards par lagti hain.') + `<div class="cols">
+    <div class="panel"><h3>Organization</h3><div class="field"><label>Organization Name</label><input id="sOrg" maxlength="60" value="${esc(settings.org)}"></div>
     <div class="field"><label>Default Logo ${settings.logo ? '(set hai)' : ''}</label><input type="file" id="sLogo" accept="image/*"></div>
-    <div class="field"><label>Default Signature ${settings.signature ? '(set hai)' : ''}</label><input type="file" id="sSign" accept="image/*"></div>
-    <div class="field"><label>QR verification URL</label><input id="sUrl" maxlength="120" placeholder="https://aapkiwebsite.com/verify" value="${esc(settings.verifyUrl)}"><div class="hint">QR mein sirf ye URL aur ID number jata hai. Khali chhodne par sirf ID number. Verify page aapko alag se banana hoga.</div></div>
-    <div class="field"><label>QR color (gehra rang hi lagega)</label><input type="color" id="sQr" value="${settings.qrColor}"></div>
-    <div class="row"><button class="btn" id="theme">Light / Dark mode</button><button class="btn" id="backup">Backup download</button><label class="btn">Backup restore<input type="file" id="restore" accept=".json" hidden></label></div></div>`;
+    <div class="field"><label>Default Signature ${settings.signature ? '(set hai)' : ''}</label><input type="file" id="sSign" accept="image/*"></div></div>
+    <div class="panel"><h3>QR Code</h3><div class="field"><label>Verification URL</label><input id="sUrl" maxlength="120" placeholder="https://aapkiwebsite.com/verify" value="${esc(settings.verifyUrl)}"><div class="hint">QR mein sirf ye URL aur ID number jata hai. Khali chhodne par sirf ID number. Verify page alag se banana hoga.</div></div>
+    <div class="field"><label>QR color (gehra rang hi lagega)</label><input type="color" id="sQr" value="${esc(settings.qrColor)}"></div></div>
+    <div class="panel"><h3>Look aur Backup</h3><div class="row"><button class="btn" id="theme">Light / Dark mode</button><button class="btn" id="backup">Backup download</button><label class="btn">Backup restore<input type="file" id="restore" accept=".json" hidden></label></div></div></div>`;
     const set = async (k, v) => { settings[k] = v; try { await saveSettings(); toast('Save ho gaya'); } catch (x) { toast(x.message, true); } };
     $('#sOrg').onchange = e => set('org', e.target.value.trim()); $('#sUrl').onchange = e => { const v = e.target.value.trim(); if (v && !/^https?:\/\/\S+$/i.test(v)) return toast('URL http:// ya https:// se shuru hona chahiye', true); set('verifyUrl', v); };
     $('#sQr').onchange = e => set('qrColor', e.target.value);
@@ -623,6 +673,7 @@ const VIEWS = {
   bulk: bulkView
 };
 
+const openGroups = new Set();
 function editor(m) {
   const c = cur;
   const input = ([k, label, type, opts]) => {
@@ -635,18 +686,25 @@ function editor(m) {
     return `<div class="field"><label title="Tick hatane par card se field chhup jayegi"><input type="checkbox" data-on="${k}" ${c.enabled[k] ? 'checked' : ''}>${label}${k === 'name' ? ' *' : ''}</label>${inner}</div>`;
   };
   const s = c.style;
-  m.innerHTML = `<h1>ID Card Editor</h1><p class="sub">Card par kisi cheez ko pakad kar khiskayein. Gulabi gol handle se size badlein.</p><div class="editor">
-  <div><div class="panel"><div class="field"><label>Template</label><select id="tsel">${TEMPLATES.map(t => `<option value="${t.id}" ${t.id === c.template ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div><div class="two">${FIELDS.map(input).join('')}</div></div>
-  <div class="panel"><h3>Design</h3><div class="two">
+  const group = (title, keys, open) => `<details class="panel" data-g="${title}" ${openGroups.has(title) || (open && !openGroups.size) ? 'open' : ''}><summary>${title}</summary><div class="two">${keys.map(k => input(FIELDS.find(f => f[0] === k))).join('')}</div></details>`;
+  m.innerHTML = head('ID Card Editor', 'Card par kisi cheez ko pakad kar khiskayein. Gulabi gol handle se size badlein.') + `<div class="editor">
+  <div><div class="panel"><div class="field"><label>Template</label><select id="tsel">${TEMPLATES.map(t => `<option value="${t.id}" ${t.id === c.template ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div></div>
+  ${group('Personal details', ['name','father','mother','dob','gender','blood'], true)}
+  ${group('Organization details', ['org','idno','designation','department','doj','expiry'], true)}
+  ${group('Contact', ['phone','emergency','email','address'])}
+  ${group('Photo, logo aur codes', ['photo','logo','signature','qr','barcode'])}
+  <details class="panel" data-g="Design" ${openGroups.has('Design') ? 'open' : ''}><summary>Design aur colors</summary><div><div class="two">
   ${['primary','accent','bg'].map(k => `<div class="field"><label>${{primary:'Main color',accent:'Accent color',bg:'Background'}[k]}</label><input type="color" data-s="${k}" value="${esc(s[k])}"></div>`).join('')}
   <div class="field"><label>Font</label><select data-s="font">${['Segoe UI','Arial','Verdana','Trebuchet MS','Georgia','Times New Roman','Courier New'].map(f => `<option ${f === s.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
   <div class="field"><label>Text size</label><input type="range" data-s="textScale" min="0.7" max="1.3" step="0.05" value="${s.textScale}"></div>
   <div class="field"><label>Layout</label><select data-s="orientation">${['portrait','landscape'].map(o => `<option ${o === s.orientation ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
-  </div><div class="field"><label>Card title</label><input data-s="title" maxlength="30" value="${esc(s.title)}"></div><div class="field"><label>Back side note</label><textarea data-s="terms" maxlength="220" rows="3">${esc(s.terms)}</textarea></div></div></div>
+  </div><div class="field"><label>Card title</label><input data-s="title" maxlength="30" value="${esc(s.title)}"></div><div class="field"><label>Back side note</label><textarea data-s="terms" maxlength="220" rows="3">${esc(s.terms)}</textarea></div></div></details></div>
   <div class="preview panel"><div class="row" style="justify-content:center;margin-bottom:10px"><button class="btn" data-side="front">Front</button><button class="btn" data-side="back">Back</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div>
   <div class="stage"><canvas id="cv"></canvas><div class="sel" hidden><i></i></div></div>
   <p class="hint">CR80 size 85.6 × 53.98 mm · export 600 DPI</p>
-  <div class="row" style="justify-content:center"><button class="btn p" id="saveC">Save card</button><button class="btn" data-x="pdf" title="2 pages: front aur back, exact card size">PDF</button><button class="btn" data-x="a4" title="A4 sheet par print karne ke liye">A4 PDF</button><button class="btn" data-x="png">PNG</button><button class="btn" data-x="jpg">JPG</button><button class="btn" id="print">Print</button></div></div></div>`;
+  <div class="actions"><button class="btn p" id="saveC">Save card</button></div>
+  <div class="actions"><button class="btn" data-x="pdf" title="2 pages: front aur back, exact card size">PDF</button><button class="btn" data-x="a4" title="A4 sheet par print karne ke liye">A4 PDF</button><button class="btn" data-x="png">PNG</button><button class="btn" data-x="jpg">JPG</button><button class="btn" id="print">Print</button></div></div></div>`;
+  m.querySelectorAll('details[data-g]').forEach(d => d.ontoggle = () => { openGroups.clear(); m.querySelectorAll('details[data-g][open]').forEach(x => openGroups.add(x.dataset.g)); });
   const cv = $('#cv'), stage = $('.stage'), sel = $('.sel');
   const mark = () => { const b = boxes(c, side)[selected]; sel.hidden = !b; if (!b) return; const [W, H] = size(c); Object.assign(sel.style, { left: b.x / W * 100 + '%', top: b.y / H * 100 + '%', width: b.w / W * 100 + '%', height: b.h / H * 100 + '%' }); };
   let pending = false, again = false;
@@ -750,7 +808,7 @@ function bulkCards() {
 }
 function bulkView(m) {
   bulk = bulk || { template: 'school', head: null, rows: [], map: {}, photos: {} };
-  m.innerHTML = `<h1>Bulk ID Card Generator</h1><p class="sub">Excel (.xlsx) ya CSV file se ek saath kai cards. Pehli row mein column ke naam hone chahiye. Ek baar mein 500 rows tak.</p>
+  m.innerHTML = head('Bulk ID Card Generator', 'Excel (.xlsx) ya CSV se ek saath 500 cards tak. Pehli row mein column ke naam hone chahiye.') + `
   <div class="panel"><div class="two"><div class="field"><label>1. Template</label><select id="bt">${TEMPLATES.map(t => `<option value="${t.id}" ${t.id === bulk.template ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div>
   <div class="field"><label>2. Excel / CSV file</label><input type="file" id="bf" accept=".csv,.xlsx"></div>
   <div class="field"><label>3. Photos (optional, ek saath select karein)</label><input type="file" id="bp" accept="image/*" multiple><div class="hint">${Object.keys(bulk.photos).length ? 'Photos load ho chuki hain. ' : ''}File ka naam ID number ya Photo column se milna chahiye.</div></div></div>
