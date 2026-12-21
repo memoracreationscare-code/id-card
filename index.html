@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ID Card Studio</title><meta name="claude:search" content="ID card maker with templates, live front and back preview, drag and resize editing, QR and barcode, Excel or CSV bulk generation, and PDF, PNG and JPG export."><style>:root{--bg:#f4f5fb;--card:#fff;--ink:#151728;--muted:#666b85;--line:#e3e5f0;--pri:#5b4bdb;--grad:linear-gradient(135deg,#5b4bdb,#b344c9);color-scheme:light}
+<html lang="hi-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ID Card Studio</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"><meta name="claude:search" content="ID card maker with templates, live front and back preview, drag and resize editing, QR and barcode, Excel or CSV bulk generation, and PDF, PNG and JPG export."><style>:root{--bg:#f4f5fb;--card:#fff;--ink:#151728;--muted:#666b85;--line:#e3e5f0;--pri:#5b4bdb;--grad:linear-gradient(135deg,#5b4bdb,#b344c9);color-scheme:light}
 :root[data-theme=dark]{--bg:#0e0f1a;--card:#181a2a;--ink:#eceefa;--muted:#9a9fbd;--line:#2b2e45;--pri:#9d8fff;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
 .app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
@@ -73,6 +73,38 @@ details.panel>div{padding:0 16px 10px}
 .head input.search{width:240px!important}
 .stage canvas{max-height:calc(100vh - 325px);min-height:260px}
 @media(max-width:900px){.stage canvas{max-height:68vh}}
+
+/* ---------- professional layer ---------- */
+:root{--pri:#4f46e5;--grad:linear-gradient(135deg,#4f46e5,#7c3aed);--sky:linear-gradient(160deg,#eef1fb,#f3f1fd 50%,#eaf4fc);--glass:rgba(255,255,255,.72);--muted:#5b6284}
+:root[data-theme=dark]{--pri:#a5b4fc;--sky:linear-gradient(160deg,#0b0d18,#12122a 50%,#0a1622);--glass:rgba(30,32,56,.62);--muted:#9aa1c4}
+body{font-family:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif}body::before,body::after{opacity:.2}
+.app{grid-template-columns:248px minmax(0,1fr)}main{padding:20px 28px}
+h1{font-weight:800;letter-spacing:-.02em}h2{font-weight:800;margin:28px 0 12px}
+nav{background:linear-gradient(185deg,rgba(23,22,56,.96),rgba(38,27,82,.94));border-color:rgba(255,255,255,.1)}
+.brand{display:flex;align-items:center;gap:10px;background:none;color:#fff;font-size:17px;padding:4px 8px 14px}
+.brand span{width:34px;height:34px;border-radius:11px;background:var(--grad);display:grid;place-items:center}
+nav small{color:#8f93c4}nav button{color:#c7cbee;display:flex;align-items:center;gap:11px}nav button:hover:not(.on){background:rgba(255,255,255,.08)}
+nav button.on{box-shadow:0 8px 20px rgba(79,70,229,.5)}nav .acct{border-color:rgba(255,255,255,.14)}
+nav .acct button span{overflow:hidden;text-overflow:ellipsis}
+svg.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.head{background:var(--glass);border:1px solid var(--edge);border-radius:18px;padding:16px 20px;box-shadow:var(--shadow);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.head .title{display:flex;gap:14px;align-items:center}.head h1{font-size:21px;margin:0}
+.badge{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;color:#fff;background:var(--grad)}.badge svg.ic{width:22px;height:22px}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;align-items:center;padding:34px 36px;color:#fff;border:0;overflow:hidden;background:radial-gradient(circle at 85% 20%,rgba(56,189,248,.45),transparent 45%),linear-gradient(125deg,#1e1b4b,#4338ca 55%,#7c3aed)}
+.hero h1{font-size:34px;line-height:1.15;margin:12px 0 10px}.hero p{color:#dcdcff;max-width:460px;font-size:15px}
+.hero .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff;padding:11px 18px}.hero .btn.p{background:#fff;color:#312e81}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.28)}
+.fan{position:relative;height:270px}.fan canvas{position:absolute;height:250px;width:auto;border-radius:12px;box-shadow:0 20px 44px rgba(5,0,40,.5);top:8px}
+.fan canvas:first-child{left:8%;transform:rotate(-9deg)}.fan canvas:last-child{left:44%;top:18px;transform:rotate(7deg)}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.stats .panel{display:flex;gap:14px;align-items:center;padding:18px}.stats b{font-size:24px;line-height:1.1}.stats .hint{display:block}
+.g1{background:linear-gradient(135deg,#4f46e5,#818cf8)}.g2{background:linear-gradient(135deg,#059669,#34d399)}.g3{background:linear-gradient(135deg,#ea580c,#fbbf24)}.g4{background:linear-gradient(135deg,#db2777,#f472b6)}
+.section{display:flex;justify-content:space-between;align-items:center}
+.feature{display:flex;gap:14px;align-items:flex-start}.feature h3{margin:2px 0 3px;font-size:14.5px}
+footer{margin-top:28px;text-align:center;color:var(--muted);font-size:12px}
+.tile{padding:16px}.tile:hover{border-color:var(--pri)}.btn{transition:transform .15s,box-shadow .15s}.btn:hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(50,40,120,.14)}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+@media(max-width:1100px){.hero{grid-template-columns:1fr}.fan{display:none}.stats{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.app{display:block}main{padding:12px}nav{background:#1c1a44}.hero{padding:22px}.hero h1{font-size:26px}.stats .panel{padding:12px;gap:10px}.head{padding:14px}.head .badge{display:none}}
 </style></head><body><div class="app"><nav></nav><main></main></div><div id="toast" role="status"></div><div id="printArea"></div><dialog id="confirm"><form method="dialog"><p></p><div class="row"><button class="btn" value="">Cancel</button><button class="btn p" value="ok">Haan</button></div></form></dialog><script>!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
     Copyright (c) Microsoft Corporation. All rights reserved.
@@ -535,7 +567,14 @@ let cur, side = 'front', selected = null, view = 'home', bulk = null;
 const ask = text => new Promise(res => { const d = $('#confirm'); $('p', d).textContent = text; d.returnValue = ''; d.onclose = () => res(d.returnValue === 'ok'); d.showModal(); });
 
 function fresh(tid) { const c = newCard(tid); c.data.org = settings.org; if (settings.logo) c.images.logo = settings.logo; if (settings.signature) c.images.signature = settings.signature; c.data.idno = 'ID-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random() * 90000) + 10000); return c; }
-const sample = tid => { const c = newCard(tid); c.data = { org: 'Sunrise Institute', name: 'Aarav Sharma', designation: 'Class X - A', idno: 'ID-2026-10234', department: 'Science', dob: '2010-04-12', blood: 'B+', phone: '98765 43210', expiry: '2027-03-31', father: 'R. Sharma', address: '12 Park Road, Sample City' }; return c; };
+const art = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); return cv.toDataURL(); };
+let ART;
+const sampleArt = () => ART || (ART = {
+  photo: art(230, 278, g => { const gr = g.createLinearGradient(0, 0, 0, 278); gr.addColorStop(0, '#c7d2fe'); gr.addColorStop(1, '#e0e7ff'); g.fillStyle = gr; g.fillRect(0, 0, 230, 278);
+    g.fillStyle = '#475569'; g.beginPath(); g.arc(115, 112, 52, 0, 7); g.fill(); g.beginPath(); g.ellipse(115, 278, 98, 96, 0, Math.PI, 0); g.fill(); }),
+  logo: art(120, 120, g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(60, 60, 58, 0, 7); g.fill(); g.fillStyle = '#f59e0b'; g.beginPath(); g.arc(60, 70, 24, Math.PI, 0); g.fill();
+    g.strokeStyle = '#1e3a8a'; g.lineWidth = 6; g.beginPath(); g.moveTo(22, 72); g.lineTo(98, 72); g.moveTo(34, 86); g.lineTo(86, 86); g.stroke(); }) });
+const sample = tid => { const c = newCard(tid); c.images = { ...sampleArt() }; c.data = { org: 'Sunrise Institute', name: 'Aarav Sharma', designation: 'Class X - A', idno: 'ID-2026-10234', department: 'Science', dob: '2010-04-12', blood: 'B+', phone: '98765 43210', expiry: '2027-03-31', father: 'R. Sharma', address: '12 Park Road, Sample City' }; return c; };
 
 /* ---------- downloads ---------- */
 async function save(blob, name) {
@@ -607,14 +646,20 @@ async function readImage(file, max = 1000) {
 }
 
 /* ---------- views ---------- */
+const PATHS = {
+  home:'M3 11l9-8 9 8M5 10v10h14V10', new:'M12 5v14M5 12h14', templates:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  bulk:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', mine:'M3 5h18v14H3zM7 10h4v4H7zM14 10h4M14 14h4', history:'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v4h4',
+  settings:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6', account:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  down:'M12 3v12M7 11l5 5 5-5M4 21h16', qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2', shield:'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4' };
+const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`;
 const NAV = [['home','Dashboard'],['new','Create New ID Card'],['mine','My ID Cards'],['templates','Templates'],['bulk','Bulk Generator'],['history','Download History'],['settings','Settings'],['account','Account / Login']];
 function go(v) {
   view = v; if (v === 'new') { cur = fresh(cur?.template); view = 'edit'; side = 'front'; selected = null; }
   const on = k => k === view || (view === 'edit' && k === 'new') ? 'on' : '';
-  const btn = k => `<button data-go="${k}" class="${on(k)}">${NAV.find(n => n[0] === k)[1]}</button>`;
-  $('nav').innerHTML = '<div class="brand">ID Card Studio</div>' + btn('home') + '<small>Banayein</small>' + ['new','templates','bulk'].map(btn).join('')
+  const btn = k => `<button data-go="${k}" class="${on(k)}">${icon(k)}<span>${NAV.find(n => n[0] === k)[1]}</span></button>`;
+  $('nav').innerHTML = `<div class="brand"><span>${icon('mine')}</span>ID Card Studio</div>` + btn('home') + '<small>Banayein</small>' + ['new','templates','bulk'].map(btn).join('')
     + '<small>Mera data</small>' + ['mine','history'].map(btn).join('')
-    + `<div class="acct">${btn('settings')}<button data-go="account" class="${on('account')}" title="${esc(user?.email || '')}">${user ? esc(user.email) : 'Login / Signup'}</button></div>`;
+    + `<div class="acct">${btn('settings')}<button data-go="account" class="${on('account')}" title="${esc(user?.email || '')}">${icon('account')}<span>${user ? esc(user.email) : 'Login / Signup'}</span></button></div>`;
   $('main').innerHTML = ''; VIEWS[view]($('main')); window.scrollTo(0, 0);
 }
 function thumbs(el, list) { list.forEach(c => { const cv = el.querySelector(`canvas[data-t="${c.id}"]`); if (cv) render(cv, c, 'front', .5, settings); }); }
@@ -623,16 +668,23 @@ function templateGrid(el) {
   el.insertAdjacentHTML('beforeend', `<div class="grid">${list.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${tpl(c.template).name}</b><div class="hint">${c.style.orientation}</div></button>`).join('')}</div>`);
   thumbs(el, list);
 }
-const head = (title, sub, extra = '') => `<div class="head"><div><h1>${title}</h1><p class="sub">${sub}</p></div>${extra}</div>`;
+const head = (title, sub, extra = '') => `<div class="head"><div class="title"><span class="badge">${icon(view === 'edit' ? 'new' : view)}</span><div><h1>${title}</h1><p class="sub">${sub}</p></div></div>${extra}</div>`;
 const cardTile = c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`;
 const VIEWS = {
   home(m) {
-    const recent = cards.slice(0, 4);
-    m.innerHTML = `<div class="hero"><h1>Professional ID card, minute bhar mein</h1><p>Template chunein, details bharein, print-ready card download karein.</p><div class="row"><button class="btn p" data-go="new">+ Naya ID card</button><button class="btn" data-go="bulk">Excel se bulk banayein</button>${user ? '' : '<button class="btn" data-go="account">Login karke online save karein</button>'}</div></div>
-    <div class="stats"><div class="panel stat"><b>${cards.length}</b>Saved cards</div><div class="panel stat"><b>${history_.reduce((a, h) => a + h.count, 0)}</b>Downloaded</div><div class="panel stat"><b>${TEMPLATES.length}</b>Templates</div></div>
+    const recent = cards.slice(0, 4), shows = [sample('school'), sample('company')], picks = ['student','teacher','hospital','company'].map(sample);
+    shows.forEach((c, i) => c.id = 'fan' + i);
+    const stat = (k, g, v, label) => `<div class="panel"><span class="badge ${g}">${icon(k)}</span><div><b>${v}</b><span class="hint">${label}</span></div></div>`;
+    const feature = (k, g, t, d, to) => `<button class="tile feature" data-go="${to}"><span class="badge ${g}">${icon(k)}</span><span><h3>${t}</h3><span class="hint">${d}</span></span></button>`;
+    m.innerHTML = `<div class="hero"><div><span class="pill">10 templates · Front aur back · 600 DPI</span><h1>Professional ID cards,<br>minute bhar mein</h1><p>School, college, company ya hospital ke liye print-ready ID card banayein. Ek card ya Excel se ek saath sainkdon.</p><div class="row"><button class="btn p" data-go="new">+ Naya ID card</button><button class="btn" data-go="bulk">Excel se bulk banayein</button>${user ? '' : '<button class="btn" data-go="account">Login</button>'}</div></div>
+    <div class="fan">${shows.map(c => `<canvas data-t="${c.id}"></canvas>`).join('')}</div></div>
+    <div class="stats">${stat('mine','g1',cards.length,'Saved cards')}${stat('down','g2',history_.reduce((a, h) => a + h.count, 0),'Downloads')}${stat('templates','g3',TEMPLATES.length,'Templates')}${stat('shield','g4',user ? 'Online' : 'Local',user ? 'Account mein save' : 'Is browser mein save')}</div>
     ${recent.length ? `<h2>Haal ke cards</h2><div class="grid">${recent.map(cardTile).join('')}</div>` : ''}
-    <h2>Shuru kaise karein</h2><div class="grid">${[['settings','1. Organization set karein','Naam, logo aur signature ek baar daalein'],['templates','2. Design chunein','10 templates mein se'],['new','3. Card banayein','Details bharein, save aur download karein']].map(([k, t, d]) => `<button class="tile" data-go="${k}"><h3>${t}</h3><span class="hint">${d}</span></button>`).join('')}</div>`;
-    thumbs(m, recent);
+    <div class="section"><h2>Popular templates</h2><button class="btn" data-go="templates">Sabhi dekhein</button></div>
+    <div class="grid">${picks.map(c => `<button class="tile" data-use="${c.template}"><canvas data-t="${c.id}"></canvas><b>${tpl(c.template).name}</b><div class="hint">Click karke shuru karein</div></button>`).join('')}</div>
+    <h2>Sab kuch ek jagah</h2><div class="grid">${feature('bulk','g1','Bulk generator','Excel ya CSV se ek saath 500 cards','bulk')}${feature('qr','g2','QR aur barcode','Har card par ID ke saath apne aap','new')}${feature('down','g3','Print-ready export','PDF, A4 sheet, PNG aur JPG','new')}${feature('settings','g4','Apni branding','Logo, naam aur signature ek baar set karein','settings')}</div>
+    <footer>ID Card Studio · CR80 size 85.6 × 53.98 mm</footer>`;
+    thumbs(m, [...shows, ...recent, ...picks]);
   },
   templates(m) { m.innerHTML = head('ID Card Templates', 'Kisi bhi design par click karke editor kholein.'); templateGrid(m); },
   mine(m) {
