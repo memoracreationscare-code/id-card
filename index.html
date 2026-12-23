@@ -1247,7 +1247,7 @@ function editor(m) {
     const d = c.data;
     if (!String(d.name || '').trim()) return toast('Full Name zaroori hai', true);
     if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) return toast('Email sahi nahi hai', true);
-    for (const k of ['phone','emergency']) if (d[k] && !/^[+\d][\d\s()-]{5,19}$/.test(d[k])) return toast(LABEL[k] + ' sahi nahi hai', true);
+    for (const k of ['phone','emergency']) if (d[k] && !/^[+\d][\d\s()\-,;/]{5,39}$/.test(d[k])) return toast(LABEL[k] + ' sahi nahi hai', true);
     queueSave(c); await flushSave();
     if (saveState.includes('✓')) toast(user ? 'Card account mein save ho gaya' : 'Card is browser mein save ho gaya');
   });
@@ -1349,7 +1349,7 @@ function bulkView(m) {
       const d = c.data, bad = [];
       if (!String(d.name || '').trim()) bad.push('naam khali');
       if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) bad.push('email galat');
-      if (d.phone && !/^[+\d][\d\s()-]{5,19}$/.test(d.phone)) bad.push('phone galat');
+      if (d.phone && !/^[+\d][\d\s()\-,;/]{5,39}$/.test(d.phone)) bad.push('phone galat');
       for (const k of ['dob','doj','expiry']) if (d[k] && !/^\d{4}-\d\d-\d\d$/.test(d[k])) bad.push(LABEL[k] + ' DD-MM-YYYY mein likhein');
       if (seenIds.has(d.idno)) bad.push('ID repeat'); seenIds.add(d.idno);
       if (bad.length) issues.push({ i, text: `Row ${i + 2}: ${bad.join(', ')}` });
