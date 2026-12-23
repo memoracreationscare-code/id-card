@@ -69,6 +69,7 @@ async function loadData() {
     try { cards = (await Cloud.loadCards()).filter(validCard); settings = { ...settings, ...pick(await Cloud.loadSettings()) }; }
     catch (e) { console.error(e); toast(Cloud.message(e), true); }
   }
+  baseCard = (await get(baseKey())) || null;
   document.documentElement.dataset.theme = settings.theme;
 }
 async function onUser(u) {
@@ -122,7 +123,10 @@ let cur, side = 'front', selected = null, view = 'home', bulk = null;
 
 const ask = text => new Promise(res => { const d = $('#confirm'); $('p', d).textContent = text; d.returnValue = ''; d.onclose = () => res(d.returnValue === 'ok'); d.showModal(); });
 
-function fresh(tid) { const c = newCard(tid); c.data.org = settings.org; c.data.orgaddress = settings.orgaddress || ''; c.data.orgphone = settings.orgphone || ''; if (settings.logo) c.images.logo = settings.logo; if (settings.signature) c.images.signature = settings.signature; c.data.idno = 'ID-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random() * 90000) + 10000); return c; }
+let baseCard = null;
+const baseKey = () => user ? 'base:' + user.uid : 'base';
+function fresh(tid) { const c = newCard(tid); const b = baseCard;
+  if (b && (!tid || tid === b.template)) { const j = x => JSON.parse(JSON.stringify(x)); c.style = { ...c.style, ...j(b.style) }; c.layout = j(b.layout); c.props = j(b.props); c.extras = j(b.extras); c.enabled = { ...c.enabled, ...b.enabled }; for (const k in b.images) if (k !== 'photo') c.images[k] = b.images[k]; for (const k of ['org','orgaddress','orgphone','designation','department']) if (b.data[k]) c.data[k] = b.data[k]; } c.data.org = settings.org; c.data.orgaddress = settings.orgaddress || ''; c.data.orgphone = settings.orgphone || ''; if (settings.logo) c.images.logo = settings.logo; if (settings.signature) c.images.signature = settings.signature; c.data.idno = 'ID-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random() * 90000) + 10000); return c; }
 const art = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); return cv.toDataURL(); };
 let ART;
 const sampleArt = () => ART || (ART = {
@@ -223,7 +227,7 @@ const PATHS = {
 const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`;
 const NAV = [['home','Dashboard'],['new','Create New ID Card'],['mine','My ID Cards'],['templates','Templates'],['bulk','Bulk Generator'],['history','Download History'],['settings','Settings'],['account','Account / Login']];
 function go(v) {
-  flushSave(); view = v; if (v === 'new') { cur = fresh(cur?.template); view = 'edit'; side = 'front'; selected = null; }
+  flushSave(); view = v; if (v === 'new') { cur = fresh(baseCard ? baseCard.template : cur?.template); view = 'edit'; side = 'front'; selected = null; }
   const on = k => k === view || (view === 'edit' && k === 'new') ? 'on' : '';
   const btn = k => `<button data-go="${k}" class="${on(k)}">${icon(k)}<span>${NAV.find(n => n[0] === k)[1]}</span></button>`;
   $('nav').innerHTML = `<div class="brand"><span>${icon('mine')}</span>ID Card Studio</div>` + btn('home') + '<small>Banayein</small>' + ['new','templates','bulk'].map(btn).join('')
@@ -241,7 +245,7 @@ function templateGrid(el, only = TEMPLATES) {
   thumbs(el, list);
 }
 const head = (title, sub, extra = '') => `<div class="head"><div class="title"><span class="badge">${icon(view === 'edit' ? 'new' : PATHS[view] ? view : 'shield')}</span><div><h1>${title}</h1><p class="sub">${sub}</p></div></div>${extra}</div>`;
-const cardTile = c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`;
+const cardTile = c => `<div class="tile"><canvas data-t="${c.id}"></canvas><b>${esc(c.data.name)}</b><div class="hint">${esc(tpl(c.template).name)} · ${esc(c.data.idno)}</div><div class="row"><button class="btn" data-edit="${c.id}">Edit</button><button class="btn" data-dup="${c.id}" title="Isi layout se naya card">Duplicate</button><button class="btn" data-pdf="${c.id}">PDF</button><button class="btn d" data-del="${c.id}">Delete</button></div></div>`;
 const VIEWS = {
   ...INFO,
   admin: adminView,
@@ -369,7 +373,7 @@ function editor(m) {
   <div class="field"><label>Card title</label><input data-s="title" maxlength="30" value="${esc(s.title)}"></div><div class="field"><label>Back side note</label><textarea data-s="terms" maxlength="220" rows="3">${esc(s.terms)}</textarea></div></div></details></div>
   <div class="preview panel">
   <div class="tools"><button class="btn" id="undo" title="Ctrl+Z">↶ Undo</button><button class="btn" id="redo" title="Ctrl+Y">↷ Redo</button><button class="btn" id="addText">+ Text</button><label class="btn">+ Photo / Image<input type="file" id="addImage" accept="image/*" hidden></label><button class="btn" id="addBox">+ Box</button></div>
-  <div class="tools"><label class="hint">Zoom <input type="range" id="zoom" min="50" max="200" step="10" value="100"></label></div><div class="tools"><button class="btn" data-side="front">Front</button>${isSingle(c) ? '' : '<button class="btn" data-side="back">Back</button>'}<button class="btn" id="unhide">Hataye items wapas</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div>
+  <div class="tools"><label class="hint">Zoom <input type="range" id="zoom" min="50" max="200" step="10" value="100"></label></div><div class="tools"><button class="btn" data-side="front">Front</button>${isSingle(c) ? '' : '<button class="btn" data-side="back">Back</button>'}<button class="btn" id="unhide">Hataye items wapas</button><button class="btn" id="reset" title="Sab elements wapas apni jagah">Reset layout</button></div><div class="tools"><button class="btn p" id="setBase" title="Naye cards isi layout, rang, photo position se khulenge">Ye layout default banayein</button>${baseCard ? '<button class="btn" id="clrBase">Default hatayein</button>' : ''}</div>
   <div class="zoombox"><div class="stage" tabindex="0"><canvas id="cv"></canvas><div class="guide v" hidden></div><div class="guide h" hidden></div><div class="sel" hidden><i></i></div></div></div>
   <p class="hint">CR80 size 85.6 × 53.98 mm · export 600 DPI</p>
   <div class="actions"><button class="btn p" id="saveC">Save card</button><button class="btn" id="vbtn">${c.verifyStatus === 'active' ? 'QR verification revoke karein' : 'QR verification chalu karein'}</button></div><div class="status" id="status" role="status">${saveState}</div>
@@ -456,6 +460,8 @@ function editor(m) {
   m.querySelectorAll('[data-img]').forEach(e => e.onchange = async () => { try { if (!e.files[0]) return; c.images[e.dataset.img] = await readImage(e.files[0]); changed(); editor(m); toast('Image lag gayi'); } catch (x) { toast(x.message, true); } });
   m.querySelectorAll('[data-clear]').forEach(e => e.onclick = () => { delete c.images[e.dataset.clear]; changed(); editor(m); });
   $('#tsel').onchange = e => { const n = newCard(e.target.value); c.template = n.template; c.style = { ...n.style, terms: s.terms }; c.layout = n.layout; selected = null; changed(); editor(m); };
+  $('#setBase').onclick = async () => { const j = x => JSON.parse(JSON.stringify(x)), imgs = { ...c.images }; delete imgs.photo; baseCard = j({ template: c.template, style: c.style, layout: c.layout, props: c.props, extras: c.extras, enabled: c.enabled, images: imgs, data: { org: c.data.org, orgaddress: c.data.orgaddress, orgphone: c.data.orgphone, designation: c.data.designation, department: c.data.department } }); await put(baseKey(), baseCard); toast('Default layout save: ab naya card isi setting se khulega'); editor(m); };
+  if ($('#clrBase')) $('#clrBase').onclick = async () => { baseCard = null; await put(baseKey(), null); toast('Default layout hat gaya'); editor(m); };
   $('#reset').onclick = () => { c.layout = { front: {}, back: {} }; for (const sd of ['front','back']) for (const p of Object.values(c.props[sd])) delete p.rot; selected = null; changed(); panel(); };
   $('#unhide').onclick = () => { const hidden = Object.values(c.props[side]).filter(p => p.hidden); if (!hidden.length) return toast('Is side par koi item hataya nahi hai'); hidden.forEach(p => p.hidden = false); changed(); };
   $('#undo').onclick = undo; $('#redo').onclick = redo;
@@ -645,11 +651,12 @@ function bulkView(m) {
 }
 
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-go],[data-use],[data-edit],[data-del],[data-pdf]'); if (!t) return;
+  const t = e.target.closest('[data-go],[data-use],[data-edit],[data-del],[data-pdf],[data-dup]'); if (!t) return;
   const d = t.dataset;
   if (d.go) go(d.go);
   else if (d.use) { cur = fresh(d.use); side = 'front'; selected = null; go('edit'); }
   else if (d.edit) { cur = JSON.parse(JSON.stringify(cards.find(c => c.id === d.edit))); side = 'front'; selected = null; go('edit'); }
+  else if (d.dup) { const n = JSON.parse(JSON.stringify(cards.find(c => c.id === d.dup))); n.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); n.data.name = ''; n.data.idno = 'ID-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random() * 90000) + 10000); delete n.images.photo; delete n.vid; delete n.verifyStatus; cur = n; side = 'front'; selected = null; go('edit'); toast('Layout copy ho gaya: naam aur photo daalein'); }
   else if (d.pdf) busy(t, () => exportCard(cards.find(c => c.id === d.pdf), 'pdf'));
   else if (d.del && await ask('Ye ID card hamesha ke liye delete karein?')) { try { await removeCard(d.del); go('mine'); toast('Card delete ho gaya'); } catch (x) { toast(x.message, true); } }
 });
