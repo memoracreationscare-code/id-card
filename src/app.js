@@ -42,7 +42,7 @@ async function saveCards(list, progress) {
   for (let i = 0; i < list.length; i++) {
     let saved; try { saved = await cloudSave(list[i]); } catch (e) { throw new Error((list.length > 1 ? `${i} card save hue, baaki nahi: ` : "") + Cloud.message(e)); }
     cards = [saved, ...cards.filter(c => c.id !== saved.id)]; progress?.(i + 1);
-    if (saved.vid) await Cloud.putRecord(saved.vid, recordFor(saved, saved.verifyStatus)).catch(e => toast('Verification record update nahi hua: ' + Cloud.message(e), true));
+    if (saved.vid) await Cloud.putRecord(saved.vid, await recordFor(saved, saved.verifyStatus)).catch(e => toast('Verification record update nahi hua: ' + Cloud.message(e), true));
   }
   Cloud.profile({ cards: cards.length }).catch(e => console.warn(e));
 }

@@ -27,10 +27,12 @@ service cloud.firestore {
       allow get: if true;
       allow list: if signedIn() && resource.data.owner == request.auth.uid;
       allow create: if signedIn() && allowed() && request.resource.data.owner == request.auth.uid
-        && request.resource.data.keys().hasOnly(['owner','status','name','org','designation','idno','expiry','type','updatedAt'])
+        && request.resource.data.keys().hasOnly(['owner','status','name','org','designation','idno','expiry','type','updatedAt','photo'])
+        && (!('photo' in request.resource.data) || request.resource.data.photo.size() < 80000)
         && request.resource.data.status in ['active','revoked'];
       allow update: if mine(resource.data.owner) && allowed() && request.resource.data.owner == resource.data.owner
-        && request.resource.data.keys().hasOnly(['owner','status','name','org','designation','idno','expiry','type','updatedAt'])
+        && request.resource.data.keys().hasOnly(['owner','status','name','org','designation','idno','expiry','type','updatedAt','photo'])
+        && (!('photo' in request.resource.data) || request.resource.data.photo.size() < 80000)
         && request.resource.data.status in ['active','revoked'];
       allow delete: if signedIn() && resource.data.owner == request.auth.uid;
     }

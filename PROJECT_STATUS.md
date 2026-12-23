@@ -9,7 +9,7 @@ Features added. Next: publish new rules in Firebase and test on the live project
 - PDF (CR80), A4 sheet, PNG/JPG at 600 DPI
 - Excel/CSV bulk with row validation (bad rows skipped)
 - Email and Google login, verification email, password reset, data export, account deletion
-- Opt-in QR verification page with revoke and expiry
+- Opt-in QR verification page (shows small photo) with revoke and expiry
 - Admin panel: counts, block users, add/edit/delete own templates, announcement, contact email, display prices
 - Features, Pricing, About, Contact, Help, FAQ, Privacy, Terms pages
 
